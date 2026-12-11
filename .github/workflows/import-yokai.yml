@@ -1,0 +1,120 @@
+name: Ryko universal APK build
+
+on:
+  push:
+    branches:
+      - mihon-reader
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  rebrand-and-build:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout Ryko branch
+        uses: actions/checkout@v4
+        with:
+          ref: mihon-reader
+          fetch-depth: 0
+
+      - name: Rebrand source packages and identifiers
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path(".")
+          source_roots = ["app/src", "core", "data", "domain", "i18n", "presentation", "source", "buildSrc"]
+          suffixes = {".kt", ".kts", ".java", ".xml", ".gradle", ".pro", ".toml", ".properties", ".sq", ".sqm"}
+
+          for base_name in source_roots:
+              base = root / base_name
+              if not base.exists():
+                  continue
+              for path in sorted(base.rglob("*"), key=lambda p: len(p.parts), reverse=True):
+                  new_name = path.name.replace("Yōkai", "Ryko").replace("Yokai", "Ryko").replace("yokai", "ryko")
+                  if new_name != path.name:
+                      path.rename(path.with_name(new_name))
+
+          excluded_parts = {".git", ".gradle", "build", ".github"}
+          for path in root.rglob("*"):
+              if not path.is_file() or path.suffix not in suffixes:
+                  continue
+              if any(part in excluded_parts for part in path.parts):
+                  continue
+              try:
+                  original = path.read_text(encoding="utf-8")
+              except (UnicodeDecodeError, OSError):
+                  continue
+              updated = original.replace("Yōkai", "Ryko").replace("Yokai", "Ryko").replace("yokai", "ryko")
+              if updated != original:
+                  path.write_text(updated, encoding="utf-8")
+          # Keep eu.kanade.tachiyomi as the extension-facing API namespace.
+          PY
+
+      - name: Verify Ryko branding and universal ABI configuration
+        run: |
+          grep -q 'applicationId = "com.ryko.manga"' app/build.gradle.kts
+          grep -q 'isEnable = false' app/build.gradle.kts
+          grep -q 'rootProject.name = "Ryko"' settings.gradle.kts
+          grep -q '<string name="app_name" translatable="false">Ryko</string>' i18n/src/commonMain/moko-resources/base/strings.xml
+          grep -q 'package_name": "com.ryko.manga"' app/src/standard/google-services.json
+          test -x ./gradlew
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK build tools
+        run: |
+          yes | "${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.0"
+
+      - name: Configure Gradle
+        run: |
+          mkdir -p ~/.gradle
+          if [ -f .github/runner-files/ci-gradle.properties ]; then
+            cp .github/runner-files/ci-gradle.properties ~/.gradle/gradle.properties
+          fi
+
+      - name: Commit Ryko rebrand
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "Rebrand Yokai source as Ryko and configure universal APK"
+            git push origin HEAD:mihon-reader
+          fi
+
+      - name: Build the single universal release APK
+        run: ./gradlew --no-daemon clean assembleStandardRelease
+
+      - name: Verify exactly one APK was produced
+        run: |
+          mapfile -t apks < <(find app/build/outputs/apk/standard/release -maxdepth 1 -type f -name '*.apk' | sort)
+          printf 'APK outputs: %s\n' "${#apks[@]}"
+          printf '%s\n' "${apks[@]}"
+          test "${#apks[@]}" -eq 1
+
+      - name: Verify APK signature and package
+        run: |
+          apk=$(find app/build/outputs/apk/standard/release -maxdepth 1 -type f -name '*.apk' | head -n 1)
+          test -n "$apk"
+          BUILD_TOOLS="${ANDROID_SDK_ROOT}/build-tools/35.0.0"
+          "$BUILD_TOOLS/apksigner" verify --verbose "$apk"
+          "$BUILD_TOOLS/aapt" dump badging "$apk" | grep -q "package: name='com.ryko.manga'"
+
+      - name: Run release unit tests
+        run: ./gradlew --no-daemon testReleaseUnitTest testStandardReleaseUnitTest
+
+      - name: Upload universal APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ryko-Universal-APK
+          path: app/build/outputs/apk/standard/release/*.apk
+          if-no-files-found: error
