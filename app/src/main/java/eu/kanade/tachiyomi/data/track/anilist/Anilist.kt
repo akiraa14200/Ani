@@ -225,6 +225,8 @@ class Anilist(private val context: Context, id: Long) : TrackService(id) {
         }
     }
 
+    suspend fun getProfileData() = api.getProfileData()
+
     suspend fun updatingScoring(): Pair<Boolean, Exception?> {
         return try {
             val (_, scoreType) = api.getCurrentUser()
