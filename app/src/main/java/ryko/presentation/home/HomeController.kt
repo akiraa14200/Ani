@@ -48,6 +48,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -115,16 +116,22 @@ class HomeController : BaseComposeController() {
 
         Column(Modifier.fillMaxSize()) {
             Row(
-                modifier = Modifier.fillMaxWidth().height(60.dp).padding(start = 18.dp, end = 12.dp),
+                modifier = Modifier.fillMaxWidth().height(72.dp).padding(start = 20.dp, end = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    Text("RYKO", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
-                    Text("Anime & Manga", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                    Text("RYKO", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
+                    Text("YOUR ANIME UNIVERSE", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                IconButton(onClick = { router.pushController(BrowseController().withFadeTransaction()) }) {
-                    Text("⌕", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
+                Surface(
+                    onClick = { router.pushController(BrowseController().withFadeTransaction()) },
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                ) {
+                    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                        Text("⌕", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
+                    }
                 }
             }
 
@@ -461,6 +468,8 @@ private fun CatalogueDetail(
     onRead: () -> Unit,
 ) {
     var synopsisExpanded by rememberSaveable(media.id) { mutableStateOf(false) }
+    val uriHandler = LocalUriHandler.current
+    val aniListUrl = "https://anilist.co/${if (type == "MANGA") "manga" else "anime"}/${media.id}"
     val isManga = type == "MANGA"
     val title = media.title.userPreferred
     val synopsis = media.description?.replace(Regex("<[^>]*>"), "")?.trim().orEmpty()
@@ -497,9 +506,8 @@ private fun CatalogueDetail(
                     IconButton(onClick = onBack) {
                         Text("‹", style = MaterialTheme.typography.headlineLarge, color = Color.White)
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = {}) { Text("♡", style = MaterialTheme.typography.headlineMedium, color = Color.White) }
-                        IconButton(onClick = {}) { Text("↗", style = MaterialTheme.typography.headlineMedium, color = Color.White) }
+                    TextButton(onClick = { uriHandler.openUri(aniListUrl) }) {
+                        Text("Open AniList", color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 }
                 Surface(
@@ -550,38 +558,32 @@ private fun CatalogueDetail(
             }
         }
 
-        item(key = "detail-actions-\${media.id}") {
+        item(key = "detail-actions-${media.id}") {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                Button(
+                    onClick = { uriHandler.openUri(aniListUrl) },
+                    modifier = Modifier.weight(1f).height(56.dp),
+                    shape = RoundedCornerShape(50),
+                    contentPadding = PaddingValues(horizontal = 12.dp),
+                ) {
+                    Text("Add to list", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+                }
                 if (isManga) {
                     Button(
                         onClick = onRead,
                         modifier = Modifier.weight(1f).height(56.dp),
                         shape = RoundedCornerShape(50),
-                        contentPadding = PaddingValues(horizontal = 20.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp),
                     ) {
                         Text("Read", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     }
-                    OutlinedButton(
-                        onClick = onBack,
-                        modifier = Modifier.weight(1f).height(56.dp),
-                        shape = RoundedCornerShape(50),
-                    ) {
-                        Text("Plan", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    }
                 } else {
-                    Button(
-                        onClick = onBack,
-                        modifier = Modifier.weight(1f).height(56.dp),
-                        shape = RoundedCornerShape(50),
-                    ) {
-                        Text("Add to list", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    }
                     OutlinedButton(
-                        onClick = onBack,
+                        onClick = { uriHandler.openUri(aniListUrl) },
                         modifier = Modifier.weight(1f).height(56.dp),
                         shape = RoundedCornerShape(50),
                     ) {
