@@ -156,6 +156,79 @@ class AnilistApi(val client: OkHttpClient, interceptor: AnilistInterceptor) {
         }
     }
 
+
+    /**
+     * Loads the authenticated AniList viewer and both of their list collections.
+     * The access token is supplied by the existing encrypted tracker session.
+     */
+    suspend fun getProfileData(): JsonObject {
+        return withIOContext {
+            val userId = getCurrentUser().first
+            val query = """
+                query RykoProfile($userId: Int!) {
+                  Viewer {
+                    id
+                    name
+                    about
+                    banner
+                    siteUrl
+                    createdAt
+                    avatar { large }
+                    statistics {
+                      anime { count episodesWatched minutesWatched meanScore }
+                      manga { count chaptersRead volumesRead meanScore }
+                    }
+                  }
+                  anime: MediaListCollection(userId: $userId, type: ANIME, sort: UPDATED_TIME_DESC) {
+                    lists {
+                      name
+                      status
+                      entries {
+                        id
+                        status
+                        progress
+                        score
+                        media {
+                          id
+                          title { userPreferred }
+                          coverImage { large }
+                          episodes
+                          chapters
+                        }
+                      }
+                    }
+                  }
+                  manga: MediaListCollection(userId: $userId, type: MANGA, sort: UPDATED_TIME_DESC) {
+                    lists {
+                      name
+                      status
+                      entries {
+                        id
+                        status
+                        progress
+                        score
+                        media {
+                          id
+                          title { userPreferred }
+                          coverImage { large }
+                          episodes
+                          chapters
+                        }
+                      }
+                    }
+                  }
+                }
+            """.trimIndent()
+            val payload = buildJsonObject {
+                put("query", query)
+                putJsonObject("variables") { put("userId", userId) }
+            }
+            authClient.newCall(POST(API_URL, body = payload.toString().toRequestBody(jsonMime)))
+                .awaitSuccess()
+                .parseAs<JsonObject>()
+        }
+    }
+
     private fun createDate(dateValue: Long): JsonObject {
         if (dateValue == 0L) {
             return buildJsonObject {
