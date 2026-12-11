@@ -83,7 +83,7 @@ private fun ProfilePage(result: JsonObject, onSettings: () -> Unit, onRefresh: (
     val avatar = viewer?.obj("avatar")?.str("large")
     val banner = viewer?.str("banner")
     val siteUrl = viewer?.str("siteUrl") ?: "https://anilist.co"
-    val created = viewer?.num("createdAt")?.let { java.text.SimpleDateFormat("MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(it * 1000)) }
+    val created = viewer?.num("createdAt")?.let { java.text.SimpleDateFormat("MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(it.toLong() * 1000L)) }
     val stats = viewer?.obj("statistics")
     val anime = stats?.obj("anime")
     val manga = stats?.obj("manga")
