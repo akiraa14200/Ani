@@ -1,0 +1,75 @@
+name: Import Ryko successful build into Ani
+
+on:
+  push:
+    branches:
+      - import/ryko-successful-build-48046800630
+
+permissions:
+  contents: write
+
+jobs:
+  import-and-verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout Ani target branch
+        uses: actions/checkout@v4
+        with:
+          ref: import/ryko-successful-build-48046800630
+          fetch-depth: 0
+
+      - name: Checkout exact source used by successful Ryko build
+        uses: actions/checkout@v4
+        with:
+          repository: akiraa14200/9tail
+          ref: c506a3046c17da2f223e133392bd7a1291f458f1
+          path: source
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Copy source snapshot into Ani repository
+        run: |
+          rsync -a --delete --exclude='.git' --exclude='source' source/ ./
+          rm -rf source
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          if git diff --cached --quiet; then
+            echo 'No source changes to commit.'
+          else
+            git commit -m 'Import Ryko successful build source snapshot'
+            git push origin HEAD:import/ryko-successful-build-48046800630
+          fi
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        run: |
+          yes | "${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+
+      - name: Build universal release APK
+        run: ./gradlew --no-daemon clean assembleStandardRelease
+
+      - name: Verify APK
+        run: |
+          mapfile -t apks < <(find app/build/outputs/apk/standard/release -maxdepth 1 -type f -name '*.apk' | sort)
+          test "${#apks[@]}" -eq 1
+          apk="${apks[0]}"
+          "${ANDROID_SDK_ROOT}/build-tools/35.0.0/apksigner" verify --verbose "$apk"
+          "${ANDROID_SDK_ROOT}/build-tools/35.0.0/aapt" dump badging "$apk" | grep -q "package: name='com.ryko.manga'"
+
+      - name: Run release unit tests
+        run: ./gradlew --no-daemon testReleaseUnitTest testStandardReleaseUnitTest
+
+      - name: Upload universal APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ani-Ryko-Universal-APK
+          path: app/build/outputs/apk/standard/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
