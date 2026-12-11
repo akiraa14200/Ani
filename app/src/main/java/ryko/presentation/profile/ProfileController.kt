@@ -151,7 +151,7 @@ private fun ProfilePage(result: JsonObject, onSettings: () -> Unit, onRefresh: (
                 Text("Average manga score · " + (manga?.num("meanScore") ?: 0))
             }
         }
-        if (section == "Activity") item { ActivitySection(data["activities"]?.jsonArray) }
+        if (section == "Activity") item { ActivitySection(data["activityPage"]?.jsonObject?.get("activities")?.jsonArray) }
         item { Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.End) { TextButton(onClick = onRefresh) { Text("Refresh profile") } } }
     }
 }
