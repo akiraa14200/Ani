@@ -48,7 +48,7 @@ class AnilistCatalogueApi(client: OkHttpClient, private val json: Json) {
     /** Three Home sections use independent cache keys and a 30-minute memory TTL. */
     suspend fun discover(type: String, sort: String, forceRefresh: Boolean = false): List<CatalogueManga> = withIOContext {
         val mediaType = if (type.equals("ANIME", true)) "ANIME" else "MANGA"
-        val key = "$mediaType:$sort"
+        val key = "$mediaType:${'$'}sort"
         val lock = locks.getOrPut(key) { Mutex() }
         lock.withLock {
             val cached = cache[key]
@@ -93,10 +93,10 @@ class AnilistCatalogueApi(client: OkHttpClient, private val json: Json) {
         private const val CACHE_TTL = 30 * 60 * 1000L
 
         private val CATALOGUE_QUERY = """
-            query RykoMangaCatalogue($page: Int!, $search: String) {
-              Page(page: $page, perPage: 30) {
+            query RykoMangaCatalogue(${'$'}page: Int!, ${'$'}search: String) {
+              Page(page: ${'$'}page, perPage: 30) {
                 pageInfo { hasNextPage }
-                media(type: MANGA, search: $search, sort: [POPULARITY_DESC], format_not_in: [NOVEL]) {
+                media(type: MANGA, search: ${'$'}search, sort: [POPULARITY_DESC], format_not_in: [NOVEL]) {
                   id
                   title { userPreferred romaji english native }
                   coverImage { large }
@@ -113,10 +113,10 @@ class AnilistCatalogueApi(client: OkHttpClient, private val json: Json) {
         """.trimIndent()
 
         private val DISCOVER_QUERY = """
-            query RykoHomeDiscover($type: MediaType!, $sort: [MediaSort], $page: Int!) {
-              Page(page: $page, perPage: 18) {
+            query RykoHomeDiscover(${'$'}type: MediaType!, ${'$'}sort: [MediaSort], ${'$'}page: Int!) {
+              Page(page: ${'$'}page, perPage: 18) {
                 pageInfo { hasNextPage }
-                media(type: $type, sort: $sort, isAdult: false) {
+                media(type: ${'$'}type, sort: ${'$'}sort, isAdult: false) {
                   id
                   idMal
                   type
@@ -141,9 +141,9 @@ class AnilistCatalogueApi(client: OkHttpClient, private val json: Json) {
         """.trimIndent()
 
         private val BY_IDS_QUERY = """
-            query RykoHomeBanners($type: MediaType!, $ids: [Int]) {
+            query RykoHomeBanners(${'$'}type: MediaType!, ${'$'}ids: [Int]) {
               Page(perPage: 50) {
-                media(type: $type, id_in: $ids, isAdult: false) {
+                media(type: ${'$'}type, id_in: ${'$'}ids, isAdult: false) {
                   id
                   title { userPreferred romaji english native }
                   coverImage { large }
