@@ -30,7 +30,7 @@ jobs:
 
       - name: Copy source snapshot into Ani repository
         run: |
-          rsync -a --delete --exclude='.git' --exclude='source' source/ ./
+          rsync -a --delete --exclude='.git' --exclude='source' --exclude='.github/workflows' source/ ./
           rm -rf source
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
