@@ -541,6 +541,22 @@ open class MainActivity : BaseActivity<MainActivityBinding>() {
 
         nav.setOnItemSelectedListener { item ->
             val id = item.itemId
+            // Give the selected Material navigation icon a restrained expressive spring-like spin.
+            nav.getItemView(id)?.let { itemView ->
+                (itemView as? ViewGroup)?.getChildAt(0)?.let { iconView ->
+                    iconView.animate().cancel()
+                    iconView.rotation = 0f
+                    iconView.scaleX = 0.88f
+                    iconView.scaleY = 0.88f
+                    iconView.animate()
+                        .rotationBy(360f)
+                        .scaleX(1f)
+                        .scaleY(1f)
+                        .setDuration(420)
+                        .setInterpolator(DecelerateInterpolator())
+                        .start()
+                }
+            }
             val currentController = router.backstack.lastOrNull()?.controller
             if (!continueSwitchingTabs && currentController is BottomNavBarInterface) {
                 if (!currentController.canChangeTabs {
