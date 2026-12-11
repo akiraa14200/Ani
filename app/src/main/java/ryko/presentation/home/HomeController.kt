@@ -123,35 +123,55 @@ class HomeController : BaseComposeController() {
             return
         }
 
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            Row(
-                modifier = Modifier.fillMaxWidth().height(72.dp).padding(start = 20.dp, end = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+        Column(
+            Modifier.fillMaxSize().statusBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+                shape = RoundedCornerShape(30.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                tonalElevation = 2.dp,
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                    Text("RYKO", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
-                    Text("YOUR ANIME UNIVERSE", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Surface(
-                    onClick = { router.pushController(BrowseController().withFadeTransaction()) },
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 10.dp, top = 14.dp, bottom = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Search, contentDescription = "Search catalogue", tint = MaterialTheme.colorScheme.onSurface)
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("RYKO", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
+                        Text("ANIME • MANGA • DISCOVER", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    androidx.compose.material3.FilledTonalIconButton(
+                        onClick = { router.pushController(BrowseController().withFadeTransaction()) },
+                        modifier = Modifier.size(52.dp),
+                        shape = RoundedCornerShape(18.dp),
+                    ) {
+                        Icon(Icons.Default.Search, contentDescription = "Search catalogue")
                     }
                 }
             }
 
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.58f),
+            ) {
+                SingleChoiceSegmentedButtonRow(
+                    modifier = Modifier.fillMaxWidth().padding(5.dp),
+                ) {
                     HomeMode.entries.forEachIndexed { index, item ->
                         SegmentedButton(
                             selected = mode == item,
                             onClick = { mode = item },
                             shape = SegmentedButtonDefaults.itemShape(index = index, count = HomeMode.entries.size),
-                            label = { Text(item.name) },
+                            label = {
+                                Text(
+                                    if (item == HomeMode.Anime) "Anime" else "Manga",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            },
                         )
                     }
                 }
