@@ -1,5 +1,4 @@
 name: Build 9tail Android APK
-# Fresh run trigger after transient Maven Central HTTP 429.
 
 env:
   ANDROID_HOME: /usr/local/lib/android/sdk
@@ -32,12 +31,11 @@ jobs:
           test "$LICENSE_STATUS" -eq 0
           "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0" "platform-tools"
       - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-      - name: Build ARM64 release APK
-        run: gradle :app:assembleRelease --no-daemon
+      # Always use the repository wrapper: it pins Gradle 8.14.4, which satisfies AGP 8.13.2.
+      - name: Build universal release APK
+        run: ./gradlew :app:assembleRelease --no-daemon
       - name: Build debug APK
-        run: gradle :app:assembleDebug --no-daemon
+        run: ./gradlew :app:assembleDebug --no-daemon
       - name: Upload APKs
         uses: actions/upload-artifact@v4
         with:
