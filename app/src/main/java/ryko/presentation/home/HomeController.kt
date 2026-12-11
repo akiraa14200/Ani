@@ -166,7 +166,6 @@ class HomeController : BaseComposeController() {
     }
 }
 
-@Composable
 private class HomeFeedState {
     var trending by mutableStateOf<List<CatalogueManga>>(emptyList())
     var popular by mutableStateOf<List<CatalogueManga>>(emptyList())
