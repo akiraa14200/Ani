@@ -47,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -459,34 +460,220 @@ private fun CatalogueDetail(
     onBack: () -> Unit,
     onRead: () -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
-        TextButton(onClick = onBack, modifier = Modifier.padding(top = 4.dp)) { Text("‹  Back to Discover") }
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            MangaCover(media.coverImage.large, Modifier.weight(0.38f), ratio = 2f / 3f, contentDescription = media.title.userPreferred)
-            Column(Modifier.weight(0.62f)) {
-                Text(media.title.userPreferred, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 4, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.height(6.dp))
-                Text("$type  •  ${media.startDate?.year ?: "Unknown year"}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(8.dp))
-                Text("★  ${media.averageScore?.let { "%.1f".format(it / 10f) } ?: "N/A"}", style = MaterialTheme.typography.titleSmall)
-                Text(listOfNotNull(media.format?.replace('_', ' '), media.status?.replace('_', ' '), (if (type == "ANIME") media.episodes else media.chapters)?.let { if (type == "ANIME") "$it episodes" else "$it chapters" }).joinToString(" • "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    var synopsisExpanded by rememberSaveable(media.id) { mutableStateOf(false) }
+    val isManga = type == "MANGA"
+    val title = media.title.userPreferred
+    val synopsis = media.description?.replace(Regex("<[^>]*>"), "")?.trim().orEmpty()
+    val metadata = listOfNotNull(
+        media.format?.replace('_', ' ')?.lowercase()?.replaceFirstChar { it.uppercase() },
+        media.status?.replace('_', ' ')?.lowercase()?.replaceFirstChar { it.uppercase() },
+        media.startDate?.year?.toString(),
+        (if (isManga) media.chapters else media.episodes)?.let { if (isManga) "$it chapters" else "$it episodes" },
+    )
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        item(key = "detail-hero-\${media.id}") {
+            Box(Modifier.fillMaxWidth().height(264.dp)) {
+                AsyncImage(
+                    model = media.bannerImage?.takeIf { it.isNotBlank() } ?: media.coverImage.large,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                Box(
+                    Modifier.fillMaxSize().background(
+                        Brush.verticalGradient(listOf(Color(0x33000000), Color(0x55000000), MaterialTheme.colorScheme.surface)),
+                    ),
+                )
+                Row(
+                    Modifier.fillMaxWidth().align(Alignment.TopStart).padding(horizontal = 12.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(onClick = onBack) {
+                        Text("‹", style = MaterialTheme.typography.headlineLarge, color = Color.White)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = {}) { Text("♡", style = MaterialTheme.typography.headlineMedium, color = Color.White) }
+                        IconButton(onClick = {}) { Text("↗", style = MaterialTheme.typography.headlineMedium, color = Color.White) }
+                    }
+                }
+                Surface(
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+                    shape = RoundedCornerShape(50),
+                    color = Color(0xAA101418),
+                    contentColor = Color.White,
+                ) {
+                    Text(
+                        if (isManga) "MANGA" else "ANIME",
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
             }
         }
-        Spacer(Modifier.height(16.dp))
-        if (type == "MANGA") {
-            Button(onClick = onRead, modifier = Modifier.fillMaxWidth()) { Text("Read") }
-        }
-        Spacer(Modifier.height(16.dp))
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        ) {
-            Column(Modifier.padding(18.dp)) {
-                Text("SYNOPSIS", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.height(10.dp))
-                Text(media.description?.replace(Regex("<[^>]*>"), "") ?: "No synopsis available.", style = MaterialTheme.typography.bodyLarge)
+
+        item(key = "detail-heading-\${media.id}") {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                MangaCover(
+                    data = media.coverImage.large,
+                    modifier = Modifier.width(116.dp),
+                    ratio = 2f / 3f,
+                    contentDescription = title,
+                    shape = RoundedCornerShape(20.dp),
+                )
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        listOfNotNull(media.title.native, media.title.romaji).distinct().firstOrNull().orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("★", color = Color(0xFFFFC34D), style = MaterialTheme.typography.titleMedium)
+                        Text(media.averageScore?.let { "%.1f".format(it / 10f) } ?: "N/A", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("AniList score", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text(metadata.joinToString("  ·  "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
+
+        item(key = "detail-actions-\${media.id}") {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (isManga) {
+                    Button(
+                        onClick = onRead,
+                        modifier = Modifier.weight(1f).height(56.dp),
+                        shape = RoundedCornerShape(50),
+                        contentPadding = PaddingValues(horizontal = 20.dp),
+                    ) {
+                        Text("Read", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    }
+                    OutlinedButton(
+                        onClick = onBack,
+                        modifier = Modifier.weight(1f).height(56.dp),
+                        shape = RoundedCornerShape(50),
+                    ) {
+                        Text("Plan", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    }
+                } else {
+                    Button(
+                        onClick = onBack,
+                        modifier = Modifier.weight(1f).height(56.dp),
+                        shape = RoundedCornerShape(50),
+                    ) {
+                        Text("Add to list", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    }
+                    OutlinedButton(
+                        onClick = onBack,
+                        modifier = Modifier.weight(1f).height(56.dp),
+                        shape = RoundedCornerShape(50),
+                    ) {
+                        Text("Plan", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+
+        item(key = "detail-meta-\${media.id}") {
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("AT A GLANCE", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        metadata.forEach { value ->
+                            Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+                                Text(value, modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp), style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                    }
+                    if (media.genres.isNotEmpty()) {
+                        Text(media.genres.joinToString("  ·  "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+
+        item(key = "detail-tabs-\${media.id}") {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primaryContainer) {
+                    Text("ⓘ  Overview", modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp), color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                }
+                Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceContainer) {
+                    Text("Information", modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp), style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+
+        item(key = "detail-synopsis-\${media.id}") {
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+            ) {
+                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("SYNOPSIS", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    Text(
+                        if (synopsis.isBlank()) "No synopsis available." else synopsis,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = if (synopsisExpanded) Int.MAX_VALUE else 5,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (synopsis.length > 220) {
+                        TextButton(onClick = { synopsisExpanded = !synopsisExpanded }) {
+                            Text(if (synopsisExpanded) "Read less  ⌃" else "Read more  ⌄")
+                        }
+                    }
+                }
+            }
+        }
+
+        item(key = "detail-information-\${media.id}") {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.width(4.dp).height(28.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
+                    Text("Information", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                }
+                Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        DetailInfoRow("Format", media.format?.replace('_', ' ') ?: "Unknown")
+                        DetailInfoRow("Status", media.status?.replace('_', ' ') ?: "Unknown")
+                        DetailInfoRow("Start year", media.startDate?.year?.toString() ?: "Unknown")
+                        DetailInfoRow(if (isManga) "Chapters" else "Episodes", (if (isManga) media.chapters else media.episodes)?.toString() ?: "Unknown")
+                        DetailInfoRow("Popularity", media.popularity?.toString() ?: "Unknown")
+                        if (media.genres.isNotEmpty()) DetailInfoRow("Genres", media.genres.joinToString(", "))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailInfoRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.width(16.dp))
+        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.End)
     }
 }
