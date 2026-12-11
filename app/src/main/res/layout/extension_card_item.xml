@@ -8,8 +8,13 @@
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/card"
         android:layout_width="match_parent"
-        android:layout_height="64dp"
-        android:background="@drawable/list_item_selector">
+        android:layout_height="76dp"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="12dp"
+        android:layout_marginTop="4dp"
+        android:layout_marginBottom="4dp"
+        android:background="@drawable/extension_card_background"
+        android:elevation="1dp">
 
         <com.google.android.material.progressindicator.LinearProgressIndicator
             android:id="@+id/install_progress"
@@ -29,9 +34,10 @@
 
         <ImageView
             android:id="@+id/source_image"
-            android:layout_width="0dp"
-            android:layout_height="0dp"
-            android:padding="12dp"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:layout_marginStart="4dp"
+            android:padding="8dp"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintDimensionRatio="h,1:1"
             app:layout_constraintStart_toStartOf="parent"
@@ -121,7 +127,7 @@
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintTop_toTopOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
-            android:layout_marginEnd="16dp">
+            android:layout_marginEnd="10dp">
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/ext_button"
