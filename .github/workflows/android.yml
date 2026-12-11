@@ -1,4 +1,5 @@
 name: Build 9tail Android APK
+# Fresh run trigger after transient Maven Central HTTP 429.
 
 env:
   ANDROID_HOME: /usr/local/lib/android/sdk
