@@ -151,6 +151,7 @@ import ryko.i18n.MR
 import ryko.presentation.core.Constants
 import ryko.presentation.extension.repo.ExtensionRepoController
 import ryko.presentation.home.HomeController
+import ryko.presentation.profile.ProfileController
 import ryko.util.lang.getString
 import android.R as AR
 
@@ -533,6 +534,7 @@ open class MainActivity : BaseActivity<MainActivityBinding>() {
                     is HomeController -> R.id.nav_home
                     is RecentsController -> R.id.nav_recents
                     is BrowseController -> R.id.nav_browse
+                    is ProfileController -> R.id.nav_profile
                     else -> R.id.nav_library
                 }
         }
@@ -557,6 +559,7 @@ open class MainActivity : BaseActivity<MainActivityBinding>() {
                         R.id.nav_home -> HomeController()
                         R.id.nav_library -> if (basePreferences.composeLibrary().get()) LibraryComposeController() else LibraryController()
                         R.id.nav_recents -> RecentsController()
+                        R.id.nav_profile -> ProfileController()
                         else -> BrowseController()
                     },
                     id,
