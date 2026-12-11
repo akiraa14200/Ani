@@ -1,0 +1,738 @@
+query GetUserProfile($name: String, $includeViewer: Boolean = false) {
+  Viewer @include(if: $includeViewer) {
+    id
+    unreadNotificationCount
+    mediaListOptions {
+      scoreFormat
+    }
+  }
+  User(name: $name) {
+    name
+    id
+    avatar {
+      large
+    }
+    bannerImage
+    about(asHtml: true, htmlVersion: 2)
+    aboutRaw: about(asHtml: false)
+    updatedAt
+    donatorTier
+    donatorBadge
+    moderatorRoles
+    createdAt
+    statistics {
+      anime {
+        count
+        minutesWatched
+        meanScore
+        statuses {
+          count
+          status
+        }
+        genres(sort: [COUNT_DESC], limit: 5) {
+          genre
+          count
+          meanScore
+        }
+      }
+      manga {
+        count
+        chaptersRead
+        meanScore
+      }
+    }
+    favourites {
+      anime(page: 1, perPage: 50) {
+        pageInfo {
+          hasNextPage
+          total
+          lastPage
+        }
+        nodes {
+          ...MediaCardFields
+        }
+      }
+      manga(page: 1, perPage: 25) {
+        nodes {
+          ...MediaCardFields
+        }
+      }
+      characters(page: 1, perPage: 25) {
+        nodes {
+          id
+          name {
+            userPreferred
+          }
+          image {
+            large
+          }
+        }
+      }
+      staff(page: 1, perPage: 25) {
+        nodes {
+          id
+          name {
+            userPreferred
+          }
+          image {
+            large
+          }
+          primaryOccupations
+        }
+      }
+      studios(page: 1, perPage: 25) {
+        nodes {
+          id
+          name
+        }
+      }
+    }
+  }
+}
+
+"""
+Profile fetch: identity, statistics and page-1 favourites in one operation, with the
+viewer block gated by `$includeViewer` so the own-profile path also gets its unread
+notification count without a second GetViewer.
+
+The activity feeds are deliberately NOT folded in here. This query plus those four
+activity pages costs 611 against AniList's 500 query-complexity budget, and the
+budget is charged on the query shape, so no `perPage` is small enough to fit them.
+Every caller issues GetUserActivities as a follow-up instead. Favourites are page-1
+only — the rest is paginated lazily when the Favorites tab opens (no eager fan-out).
+"""
+query GetFullUserProfile(
+  $userId: Int,
+  $name: String,
+  $includeViewer: Boolean = false
+) {
+  Viewer @include(if: $includeViewer) {
+    id
+    unreadNotificationCount
+    mediaListOptions {
+      scoreFormat
+    }
+  }
+  User(id: $userId, name: $name) {
+    name
+    id
+    isLocked
+    privacy
+    isFollowing
+    isFollower
+    isFollowRequested
+    options {
+      profileColor
+    }
+    avatar {
+      large
+    }
+    bannerImage
+    about(asHtml: true, htmlVersion: 2)
+    aboutRaw: about(asHtml: false)
+    updatedAt
+    donatorTier
+    donatorBadge
+    moderatorRoles
+    createdAt
+    previousNames {
+      name
+      createdAt
+    }
+    statistics {
+      anime {
+        count
+        minutesWatched
+        meanScore
+        statuses {
+          count
+          status
+        }
+        genres(sort: [COUNT_DESC], limit: 5) {
+          genre
+          count
+          meanScore
+        }
+      }
+      manga {
+        count
+        chaptersRead
+        meanScore
+      }
+    }
+    favourites {
+      anime(page: 1, perPage: 50) {
+        pageInfo {
+          hasNextPage
+          total
+          lastPage
+        }
+        nodes {
+          ...MediaCardFields
+        }
+      }
+      manga(page: 1, perPage: 25) {
+        nodes {
+          ...MediaCardFields
+        }
+      }
+      characters(page: 1, perPage: 25) {
+        nodes {
+          ...FavoriteCharacterFields
+        }
+      }
+      staff(page: 1, perPage: 25) {
+        nodes {
+          ...FavoriteStaffFields
+        }
+      }
+      studios(page: 1, perPage: 25) {
+        nodes {
+          id
+          name
+        }
+      }
+    }
+  }
+}
+
+query GetUserFavorites($userId: Int, $page: Int) {
+  User(id: $userId) {
+    favourites {
+      anime(page: $page, perPage: 50) {
+        pageInfo {
+          hasNextPage
+          total
+          lastPage
+        }
+        nodes {
+          ...MediaCardFields
+        }
+      }
+    }
+  }
+}
+
+fragment ActivityFields on ActivityUnion {
+    ... on ListActivity {
+      id
+      type
+      status
+      progress
+      createdAt
+      replyCount
+      isLocked
+      isSubscribed
+      isLiked
+      likeCount
+      user {
+        id
+        name
+        donatorTier
+        donatorBadge
+        avatar {
+          medium
+        }
+      }
+      replies {
+        id
+        createdAt
+        user {
+          name
+          avatar {
+            medium
+          }
+        }
+      }
+      media {
+      id
+      title {
+        userPreferred
+        romaji
+        english
+        native
+      }
+      coverImage {
+        medium
+        large
+        extraLarge
+        color
+      }
+      type
+      isAdult
+    }
+  }
+  ... on TextActivity {
+    id
+    type
+    text(asHtml: true, htmlVersion: 2)
+    textRaw: text(asHtml: false)
+    createdAt
+    likeCount
+    replyCount
+    isLiked
+      isLocked
+      isSubscribed
+      isPinned
+      replies {
+        id
+        createdAt
+        user {
+          name
+          avatar {
+            medium
+          }
+        }
+      }
+      user {
+      id
+      name
+      donatorTier
+      donatorBadge
+      avatar {
+        medium
+      }
+    }
+  }
+  ... on MessageActivity {
+    id
+    type
+    message(asHtml: true, htmlVersion: 2)
+    rawMessage: message(asHtml: false)
+    createdAt
+    likeCount
+    replyCount
+    isLiked
+      isPrivate
+      isLocked
+      isSubscribed
+      replies {
+        id
+        createdAt
+        user {
+          name
+          avatar {
+            medium
+          }
+        }
+      }
+      messenger {
+      id
+      name
+      moderatorRoles
+      donatorTier
+      donatorBadge
+      avatar {
+        medium
+      }
+    }
+    recipient {
+      id
+      name
+      avatar {
+        medium
+      }
+    }
+  }
+}
+
+# AniList charges for each of these pages on its own, so a caller asks only for the ones it shows:
+# the feed comes with the profile, the status page when the Status filter opens and the message
+# pages when the Messages filter does. AniList answers messengerId with an empty list for anyone but
+# the viewer, so the sent page is only asked for on the viewer's own profile.
+query GetUserActivities(
+  $userId: Int,
+  $withAll: Boolean = true,
+  $withText: Boolean = true,
+  $withReceived: Boolean = true,
+  $withSent: Boolean = false
+) {
+  allActivities: Page(perPage: 50) @include(if: $withAll) {
+    activities(userId: $userId, sort: [PINNED, ID_DESC], type_in: [ANIME_LIST, MANGA_LIST, TEXT, MESSAGE]) {
+      ...ActivityFields
+    }
+  }
+  textActivities: Page(perPage: 20) @include(if: $withText) {
+    activities(userId: $userId, sort: [PINNED, ID_DESC], type_in: [TEXT]) {
+      ...ActivityFields
+    }
+  }
+  messageReceived: Page(perPage: 20) @include(if: $withReceived) {
+    activities(userId: $userId, sort: [ID_DESC], type_in: [MESSAGE]) {
+      ...ActivityFields
+    }
+  }
+  messageSent: Page(perPage: 20) @include(if: $withSent) {
+    activities(messengerId: $userId, sort: [ID_DESC], type_in: [MESSAGE]) {
+      ...ActivityFields
+    }
+  }
+}
+
+"""
+One page of a user's activity feed (newest-first), filtered to $type_in so a narrower
+profile filter (status / messages / lists) paginates its own stream and pageInfo.hasNextPage
+reports when THAT stream — not the whole feed — is exhausted. Drives "load older activities"
+on the profile Activity tab past the initial batch GetFullUserProfile/GetUserActivities
+carries. Page 1 overlaps that batch; the caller dedupes by id. AniList exposes no id cursor
+for activities, so this pages by number with pageInfo.hasNextPage as the stop signal.
+MEDIA_LIST is a query-only alias matching both ANIME_LIST and MANGA_LIST activities.
+"""
+query GetUserActivitiesPage($userId: Int, $page: Int!, $perPage: Int = 50, $type_in: [ActivityType] = [ANIME_LIST, MANGA_LIST, TEXT, MESSAGE]) {
+  Page(page: $page, perPage: $perPage) {
+    pageInfo {
+      hasNextPage
+      currentPage
+    }
+    activities(userId: $userId, sort: [ID_DESC], type_in: $type_in) {
+      ...ActivityFields
+    }
+  }
+}
+
+mutation UpdateAbout($about: String) {
+  UpdateUser(about: $about) {
+    id
+    about(asHtml: true, htmlVersion: 2)
+  }
+}
+
+# AniList charges each of these pages on its own, so a caller asks only for the lists it shows.
+query GetUserSocialData(
+  $userId: Int!,
+  $page: Int = 1,
+  $sort: [UserSort] = [ID_DESC],
+  $withFollowing: Boolean = true,
+  $withFollowers: Boolean = true,
+  $withMutuals: Boolean = true,
+  $withThreads: Boolean = true,
+  $withComments: Boolean = true
+) {
+  following: Page(page: $page, perPage: 25) @include(if: $withFollowing) {
+    pageInfo {
+      hasNextPage
+      total
+    }
+    following(userId: $userId, sort: $sort) {
+      id
+      name
+      avatar {
+        large
+      }
+      isFollowing
+      isFollowRequested
+      privacy
+    }
+  }
+  followers: Page(page: $page, perPage: 25) @include(if: $withFollowers) {
+    pageInfo {
+      hasNextPage
+      total
+    }
+    followers(userId: $userId, sort: $sort) {
+      id
+      name
+      avatar {
+        large
+      }
+      isFollowing
+      isFollowRequested
+      privacy
+    }
+  }
+  mutuals: Page(page: $page, perPage: 25) @include(if: $withMutuals) {
+    pageInfo {
+      hasNextPage
+      total
+    }
+    mutualFollowers(userId: $userId, sort: $sort) {
+      id
+      name
+      avatar {
+        large
+      }
+      isFollowing
+      isFollowRequested
+      privacy
+    }
+  }
+  threads: Page(page: $page, perPage: 15) @include(if: $withThreads) {
+    pageInfo {
+      hasNextPage
+      total
+    }
+    threads(userId: $userId, sort: ID_DESC) {
+      id
+      title
+      replyCount
+      viewCount
+      likeCount
+      isLiked
+      isLocked
+      isSticky
+      isSubscribed
+      createdAt
+      updatedAt
+      siteUrl
+      replyCommentId
+      categories {
+        id
+        name
+      }
+      user {
+        id
+        name
+        donatorTier
+        donatorBadge
+        avatar {
+          large
+        }
+      }
+      replyUser {
+        id
+        name
+        avatar {
+          large
+        }
+      }
+      repliedAt
+    }
+  }
+  comments: Page(page: $page, perPage: 15) @include(if: $withComments) {
+    pageInfo {
+      hasNextPage
+      total
+    }
+    threadComments(userId: $userId, sort: ID_DESC) {
+      id
+      comment(asHtml: true, htmlVersion: 2)
+      likeCount
+      createdAt
+      isLiked
+      thread {
+        id
+        title
+      }
+      user {
+        id
+        name
+        avatar {
+          large
+        }
+      }
+    }
+  }
+}
+
+query GetUserReviews($userId: Int!, $page: Int = 1) {
+  Page(page: $page, perPage: 20) {
+    pageInfo {
+      hasNextPage
+      total
+    }
+    reviews(userId: $userId, sort: ID_DESC) {
+      id
+      summary
+      body(asHtml: true, htmlVersion: 2)
+      rating
+      ratingAmount
+      userRating
+      score
+      createdAt
+      updatedAt
+      media {
+        id
+        title {
+          userPreferred
+          romaji
+          english
+          native
+        }
+        coverImage {
+          medium
+          large
+          extraLarge
+        }
+        type
+        bannerImage
+      }
+      user {
+        id
+        name
+        avatar {
+          large
+        }
+      }
+    }
+  }
+}
+
+query GetUserFollowState($userId: Int!) {
+  User(id: $userId) {
+    id
+    isFollowing
+    isFollower
+    isFollowRequested
+    privacy
+  }
+}
+
+mutation ToggleUserFollow($userId: Int!) {
+  ToggleFollow(userId: $userId) {
+    id
+    isFollowing
+    isFollowRequested
+  }
+}
+
+mutation RemoveFollower($userId: Int!) {
+  DeleteFollower(userId: $userId) {
+    id
+  }
+}
+
+mutation SaveMessageActivity(
+  $id: Int,
+  $recipientId: Int!,
+  $message: String!,
+  $private: Boolean = false
+) {
+  SaveMessageActivity(
+    id: $id,
+    recipientId: $recipientId,
+    message: $message,
+    private: $private
+  ) {
+    id
+    ...ActivityFields
+  }
+}
+
+"""
+Every activity a user posted inside one day window, for the Activity History week breakdown.
+
+Deliberately its own query rather than a field on GetFullUserProfile: that query already embeds
+ActivityFields across four activity lists and sits close to AniList's complexity ceiling, where
+extra fields make it return null instead of erroring.
+
+MESSAGE is left out of type_in on purpose. `userId` matches a message's *recipient*, so including
+it would list what other people sent this user, which is neither what they did that day nor what
+AniList counted into the day's bar.
+
+perPage is `Int` rather than `Int!` deliberately: AniList rejects a non-null variable that carries
+a default and is then omitted, and answers with data.Page = null rather than an error the client
+can see, because the normalized cache drops response.errors on the way through.
+"""
+query GetUserDayActivities($userId: Int, $from: Int!, $to: Int!, $perPage: Int = 25) {
+  Page(page: 1, perPage: $perPage) {
+    activities(
+      userId: $userId,
+      createdAt_greater: $from,
+      createdAt_lesser: $to,
+      sort: [ID_DESC],
+      type_in: [ANIME_LIST, MANGA_LIST, TEXT]
+    ) {
+      ...ActivityFields
+    }
+  }
+}
+
+query GetUserFavoriteKind(
+  $userId: Int
+  $page: Int
+  $manga: Boolean = false
+  $characters: Boolean = false
+  $staff: Boolean = false
+  $studios: Boolean = false
+) {
+  User(id: $userId) {
+    id
+    favourites {
+      manga(page: $page, perPage: 25) @include(if: $manga) {
+        pageInfo {
+          hasNextPage
+        }
+        nodes {
+          ...MediaCardFields
+        }
+      }
+      characters(page: $page, perPage: 25) @include(if: $characters) {
+        pageInfo {
+          hasNextPage
+        }
+        nodes {
+          ...FavoriteCharacterFields
+        }
+      }
+      staff(page: $page, perPage: 25) @include(if: $staff) {
+        pageInfo {
+          hasNextPage
+        }
+        nodes {
+          ...FavoriteStaffFields
+        }
+      }
+      studios(page: $page, perPage: 25) @include(if: $studios) {
+        pageInfo {
+          hasNextPage
+        }
+        nodes {
+          id
+          name
+        }
+      }
+    }
+  }
+}
+
+fragment FavoriteCharacterFields on Character {
+  id
+  name {
+    userPreferred
+  }
+  image {
+    large
+  }
+  media(sort: [POPULARITY_DESC], perPage: 1) {
+    nodes {
+      title {
+        romaji
+        english
+        native
+        userPreferred
+      }
+    }
+  }
+}
+
+fragment FavoriteStaffFields on Staff {
+  id
+  name {
+    userPreferred
+  }
+  image {
+    large
+  }
+  primaryOccupations
+}
+
+query GetUserPeopleCounts($userId: Int!) {
+  # followers asks for 2 so the two pages do not share a cache record. The cache keys a field by its
+  # name and arguments and ignores the alias, so equal arguments gave both counts the same total.
+  following: Page(perPage: 1) {
+    pageInfo {
+      total
+    }
+    following(userId: $userId) {
+      id
+    }
+  }
+  followers: Page(perPage: 2) {
+    pageInfo {
+      total
+    }
+    followers(userId: $userId) {
+      id
+    }
+  }
+}

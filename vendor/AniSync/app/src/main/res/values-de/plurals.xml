@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Episodes behind: "1 EP BEHIND" / "3 EPS BEHIND" -->
+    <plurals name="episodes_behind">
+        <item quantity="one">%d EP IM RÜCKSTAND</item>
+        <item quantity="other">%d EPS IM RÜCKSTAND</item>
+    </plurals>
+
+    <!-- Time formatting - days -->
+    <plurals name="time_days">
+        <item quantity="one">%dT</item>
+        <item quantity="other">%dT</item>
+    </plurals>
+
+    <!-- Time formatting - hours -->
+    <plurals name="time_hours">
+        <item quantity="one">%dStd</item>
+        <item quantity="other">%dStd</item>
+    </plurals>
+
+    <!-- Time formatting - minutes -->
+    <plurals name="time_minutes">
+        <item quantity="one">%dMin</item>
+        <item quantity="other">%dMin</item>
+    </plurals>
+</resources>

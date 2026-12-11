@@ -1,0 +1,52 @@
+mutation UpdateUserOptions(
+  $displayAdultContent: Boolean,
+  $includeAdultContentInSearch: Boolean,
+  $includeAdultContentInQuickSearch: Boolean,
+  $displayAdultActivities: Boolean,
+  $titleLanguage: UserTitleLanguage,
+  $staffNameLanguage: UserStaffNameLanguage,
+  $scoreFormat: ScoreFormat,
+  $airingNotifications: Boolean,
+  $restrictMessagesToFollowing: Boolean,
+  $activityMergeTime: Int,
+  $profileColor: String,
+  $disabledListActivity: [ListActivityOptionInput]
+) {
+  UpdateUser(
+    displayAdultContent: $displayAdultContent,
+    includeAdultContentInSearch: $includeAdultContentInSearch,
+    includeAdultContentInQuickSearch: $includeAdultContentInQuickSearch,
+    displayAdultActivities: $displayAdultActivities,
+    titleLanguage: $titleLanguage,
+    staffNameLanguage: $staffNameLanguage,
+    scoreFormat: $scoreFormat,
+    airingNotifications: $airingNotifications,
+    restrictMessagesToFollowing: $restrictMessagesToFollowing,
+    activityMergeTime: $activityMergeTime,
+    profileColor: $profileColor,
+    disabledListActivity: $disabledListActivity
+  ) {
+    id
+    options {
+      titleLanguage
+      displayAdultContent
+      includeAdultContentInSearch
+      includeAdultContentInQuickSearch
+      displayAdultActivities
+      airingNotifications
+      profileColor
+      timezone
+      activityMergeTime
+      staffNameLanguage
+      restrictMessagesToFollowing
+      disabledListActivity {
+        disabled
+        type
+      }
+    }
+    mediaListOptions {
+      scoreFormat
+      rowOrder
+    }
+  }
+}

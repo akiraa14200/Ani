@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Episodes behind: "1 EP BEHIND" / "3 EPS BEHIND" -->
+    <plurals name="episodes_behind">
+        <item quantity="zero">لا حلقات متأخرة</item>
+        <item quantity="one">متأخر حلقة %d</item>
+        <item quantity="two">متأخر حلقتين %d</item>
+        <item quantity="few">متأخر %d حلقات</item>
+        <item quantity="many">متأخر %d حلقة</item>
+        <item quantity="other">متأخر %d حلقة</item>
+    </plurals>
+
+    <!-- Time formatting - days -->
+    <plurals name="time_days">
+        <item quantity="zero">%dي</item>
+        <item quantity="one">%dي</item>
+        <item quantity="two">%dي</item>
+        <item quantity="few">%dي</item>
+        <item quantity="many">%dي</item>
+        <item quantity="other">%dي</item>
+    </plurals>
+
+    <!-- Time formatting - hours -->
+    <plurals name="time_hours">
+        <item quantity="zero">%dس</item>
+        <item quantity="one">%dس</item>
+        <item quantity="two">%dس</item>
+        <item quantity="few">%dس</item>
+        <item quantity="many">%dس</item>
+        <item quantity="other">%dس</item>
+    </plurals>
+
+    <!-- Time formatting - minutes -->
+    <plurals name="time_minutes">
+        <item quantity="zero">%dد</item>
+        <item quantity="one">%dد</item>
+        <item quantity="two">%dد</item>
+        <item quantity="few">%dد</item>
+        <item quantity="many">%dد</item>
+        <item quantity="other">%dد</item>
+    </plurals>
+</resources>

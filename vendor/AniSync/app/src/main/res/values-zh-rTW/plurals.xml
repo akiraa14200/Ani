@@ -1,0 +1,289 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="time_days">
+        <item quantity="other">%d 天</item>
+    </plurals>
+    <plurals name="time_hours">
+        <item quantity="other">%d 小時</item>
+    </plurals>
+    <plurals name="time_minutes">
+        <item quantity="other">%d 分鐘</item>
+    </plurals>
+    <plurals name="stats_unit_anime">
+        <item quantity="other">動畫</item>
+    </plurals>
+    <plurals name="stats_unit_manga">
+        <item quantity="other">漫畫</item>
+    </plurals>
+    <plurals name="stats_minutes">
+        <item quantity="other">%d 分鐘</item>
+    </plurals>
+    <plurals name="stats_hero_chapters_read">
+        <item quantity="other">共讀了 %1$s 章</item>
+    </plurals>
+    <plurals name="stats_day_streak">
+        <item quantity="other">連續天數</item>
+    </plurals>
+    <plurals name="stats_hero_stale">
+        <item quantity="other">AniList 大約每 2 天會重新統計，所以共有 %d 則本週動態更新未在內呈現</item>
+    </plurals>
+    <plurals name="stats_active_days">
+        <item quantity="other">活躍天數</item>
+    </plurals>
+    <plurals name="stats_hours">
+        <item quantity="other">%d 小時</item>
+    </plurals>
+    <plurals name="stats_busiest_on_count">
+        <item quantity="other">在 %1$s 時最為活躍，共 %2$d 則動態</item>
+    </plurals>
+    <plurals name="stats_teaser_top_genre">
+        <item quantity="other">你最喜歡的風格，共 %d 部作品</item>
+    </plurals>
+    <plurals name="stats_teaser_top_genre_other">
+        <item quantity="other">他最喜歡的風格，共 %d 部作品</item>
+    </plurals>
+    <plurals name="stats_teaser_decades_peak">
+        <item quantity="other">共橫跨%1$s個年代，巔峰位於 %2$s</item>
+    </plurals>
+    <plurals name="stats_roles">
+        <item quantity="other">%d 位角色</item>
+    </plurals>
+    <plurals name="stats_tags_show_more">
+        <item quantity="other">展示額外 %d 條</item>
+    </plurals>
+    <plurals name="stats_unit_days">
+        <item quantity="other">天</item>
+    </plurals>
+    <plurals name="stats_unit_hours">
+        <item quantity="other">小時</item>
+    </plurals>
+    <plurals name="stats_unit_minutes">
+        <item quantity="other">分鐘</item>
+    </plurals>
+    <plurals name="stats_unit_chapters">
+        <item quantity="other">章</item>
+    </plurals>
+    <plurals name="stats_hours_total">
+        <item quantity="other">%1$s 小時</item>
+    </plurals>
+    <plurals name="stats_episodes_total">
+        <item quantity="other">%1$s 集</item>
+    </plurals>
+    <plurals name="stats_hero_volumes">
+        <item quantity="other">%1$s 卷</item>
+    </plurals>
+    <plurals name="stats_works">
+        <item quantity="other">%1$s 部作品</item>
+    </plurals>
+    <plurals name="stats_titles">
+        <item quantity="other">%1$s 部作品</item>
+    </plurals>
+    <plurals name="stats_chapters_short">
+        <item quantity="other">%1$s 章</item>
+    </plurals>
+    <plurals name="stats_length_episodes">
+        <item quantity="other">%d 集</item>
+    </plurals>
+    <plurals name="stats_length_chapters">
+        <item quantity="other">%d 章</item>
+    </plurals>
+    <plurals name="stats_eras_decades_anime">
+        <item quantity="other">動畫生涯共橫跨了%1$s個年代，</item>
+    </plurals>
+    <plurals name="stats_eras_decades_manga">
+        <item quantity="other">漫畫生涯共橫跨了%1$s個年代，</item>
+    </plurals>
+    <plurals name="stats_eras_peak_titles">
+        <item quantity="other">巔峰，共 %1$s 項</item>
+    </plurals>
+    <plurals name="share_duration_days">
+        <item quantity="other">%1$s 天</item>
+    </plurals>
+    <plurals name="share_duration_hours">
+        <item quantity="other">%1$s 小時</item>
+    </plurals>
+    <plurals name="share_media_chapter_count">
+        <item quantity="other">%1$s 章</item>
+    </plurals>
+    <plurals name="share_media_episode_count">
+        <item quantity="other">%1$s 集</item>
+    </plurals>
+    <plurals name="share_review_helpful">
+        <item quantity="other">%1$s · %2$s 人認為值得參考</item>
+    </plurals>
+    <plurals name="share_recap_finished_word">
+        <item quantity="other">部看完了</item>
+    </plurals>
+    <plurals name="share_recap_hour_count">
+        <item quantity="other">%1$s 小時</item>
+    </plurals>
+    <plurals name="share_recap_episodes_word">
+        <item quantity="other">集</item>
+    </plurals>
+    <plurals name="share_recap_titles_word">
+        <item quantity="other">部作品</item>
+    </plurals>
+    <plurals name="share_recap_episode_count">
+        <item quantity="other">%1$s 集</item>
+    </plurals>
+    <plurals name="share_recap_manga_chapters">
+        <item quantity="other">漫畫章數</item>
+    </plurals>
+    <plurals name="share_recap_busiest_month">
+        <item quantity="other">%1$s是你的巔峰之月：共有 %2$s 集</item>
+    </plurals>
+    <plurals name="recap_hour_count">
+        <item quantity="other">%1$s 小時</item>
+    </plurals>
+    <plurals name="recap_minute_count">
+        <item quantity="other">%1$s 分鐘</item>
+    </plurals>
+    <plurals name="recap_day_count">
+        <item quantity="other">%1$s 天</item>
+    </plurals>
+    <plurals name="recap_finished_so_far">
+        <item quantity="other">，目前看完了%1$s部作品</item>
+    </plurals>
+    <plurals name="recap_episodes_so_far">
+        <item quantity="other">現已累計 %1$s 集</item>
+    </plurals>
+    <plurals name="recap_episodes_so_far_short">
+        <item quantity="other">現已累計 %1$s 集</item>
+    </plurals>
+    <plurals name="stats_best_rated">
+        <item quantity="other">最高評分（至少 %d 部作品）</item>
+    </plurals>
+    <plurals name="stats_spread_focused_body_other">
+        <item quantity="other">他的評分相當集中，分佈於平均數 %2$s 周圍，僅 %1$d 個標準差</item>
+    </plurals>
+    <plurals name="stats_spread_balanced_body_other">
+        <item quantity="other">大多他的評分落在平均 %2$s 周圍 %1$d 個標準差</item>
+    </plurals>
+    <plurals name="stats_spread_focused_body">
+        <item quantity="other">你的評分相當集中，分佈於平均數 %2$s 周圍，僅 %1$d 個標準差</item>
+    </plurals>
+    <plurals name="stats_spread_balanced_body">
+        <item quantity="other">大多你的評分落在平均 %2$s 周圍 %1$d 個標準差</item>
+    </plurals>
+    <plurals name="stats_spread_perfect">
+        <item quantity="other">%1$s部整好滿分</item>
+    </plurals>
+    <plurals name="stats_spread_count">
+        <item quantity="other">%1$s部 %2$s 分</item>
+    </plurals>
+    <plurals name="stats_weekday_share">
+        <item quantity="other">在你的 %2$s 則動態中共佔了 %1$s 則</item>
+    </plurals>
+    <plurals name="stats_weekday_share_other">
+        <item quantity="other">在他的 %2$s 則動態中共佔了 %1$s 則</item>
+    </plurals>
+    <plurals name="stats_busiest_day_detail">
+        <item quantity="other">%d 則動態，點擊查閱具體內容</item>
+    </plurals>
+    <plurals name="share_progress_episodes_of">
+        <item quantity="other">看到了第 %1$s/%2$s 集</item>
+    </plurals>
+    <plurals name="support_thanks_people">
+        <item quantity="other">位支持者</item>
+    </plurals>
+    <plurals name="settings_sponsors_count">
+        <item quantity="other">感謝這 %1$d 位支持者</item>
+    </plurals>
+    <plurals name="recap_settings_stored_desc">
+        <item quantity="other">已存有 %1$s 個月，共 %2$s，清空後查看回顧時將再次從 AniList 構建</item>
+    </plurals>
+    <plurals name="share_stats_title_count">
+        <item quantity="other">%1$s 部作品</item>
+    </plurals>
+    <plurals name="recap_days_in_a_row">
+        <item quantity="other">最長連續了 %1$s 天</item>
+    </plurals>
+    <plurals name="recap_opener_franchise">
+        <item quantity="other">總計有%2$s，共%1$s，其中整整有%3$s部是 %4$s</item>
+    </plurals>
+    <plurals name="recap_franchise_named_took">
+        <item quantity="other">其中 %1$s 在你的 %3$s 部作品中整整佔了%2$s部</item>
+    </plurals>
+    <plurals name="recap_more_finished">
+        <item quantity="other">還有額外 %1$s 部，從 %2$s 到 %3$s 都有</item>
+    </plurals>
+    <plurals name="recap_days_with_anime">
+        <item quantity="other">動畫共陪伴了你 %1$s 天</item>
+    </plurals>
+    <plurals name="recap_of_your_episodes">
+        <item quantity="other">在你的 %2$s 集中整整佔了 %1$s 集</item>
+    </plurals>
+    <plurals name="recap_started_count">
+        <item quantity="other">同時你還看上了 %1$s 部</item>
+    </plurals>
+    <plurals name="profile_list_titles">
+        <item quantity="other">%1$s 部作品</item>
+    </plurals>
+    <plurals name="profile_days_watched">
+        <item quantity="other">共看了 %1$s 天</item>
+    </plurals>
+    <plurals name="profile_favorites_count_titles">
+        <item quantity="other">%1$s 部作品</item>
+    </plurals>
+    <plurals name="profile_favorites_count_characters">
+        <item quantity="other">%1$s 個角色</item>
+    </plurals>
+    <plurals name="profile_favorites_count_staff">
+        <item quantity="other">%1$s 位工作人員</item>
+    </plurals>
+    <plurals name="profile_favorites_count_studios">
+        <item quantity="other">%1$s 個工作室</item>
+    </plurals>
+    <plurals name="profile_row_episodes">
+        <item quantity="other">%d 集</item>
+    </plurals>
+    <plurals name="profile_row_chapters">
+        <item quantity="other">%d 章</item>
+    </plurals>
+    <plurals name="profile_row_rewatched">
+        <item quantity="other">重看了 %d 次</item>
+    </plurals>
+    <plurals name="profile_row_reread">
+        <item quantity="other">重讀了 %d 次</item>
+    </plurals>
+    <plurals name="profile_metric_days">
+        <item quantity="other">天數</item>
+    </plurals>
+    <plurals name="profile_compare_shared_anime">
+        <item quantity="other">部你的動畫在 %2$s 的清單上（你的動畫清單共有 %1$s 部）</item>
+    </plurals>
+    <plurals name="profile_compare_shared_anime_too">
+        <item quantity="other">部動畫也同在 %2$s 的清單上（你的動畫清單共有 %1$s 部）</item>
+    </plurals>
+    <plurals name="profile_compare_theirs_not_yours_anime">
+        <item quantity="other">%1$s 共有 %2$s 部動畫沒在你的清單上</item>
+    </plurals>
+    <plurals name="profile_compare_yours_not_theirs">
+        <item quantity="other">你共有 %1$s 部動畫沒在 %2$s 的清單上</item>
+    </plurals>
+    <plurals name="profile_compare_their_tens">
+        <item quantity="other">%1$s 部被 %2$s 打滿分的作品沒在你的清單上</item>
+    </plurals>
+    <plurals name="profile_compare_theirs_not_yours_manga">
+        <item quantity="other">%1$s 共有 %2$s 部漫畫沒在你的清單上</item>
+    </plurals>
+    <plurals name="profile_people_count">
+        <item quantity="other">共 %1$s 人</item>
+    </plurals>
+    <plurals name="profile_previous_names_count">
+        <item quantity="one">%1$d previous name</item>
+        <item quantity="other">有 %1$d 個曾用名</item>
+    </plurals>
+    <plurals name="data_usage_budget_resets">
+        <item quantity="one">Resets in %d second</item>
+        <item quantity="other">將在 %d 秒後重置額度</item>
+    </plurals>
+    <plurals name="data_usage_budget_limit">
+        <item quantity="one">of %d request this minute</item>
+        <item quantity="other">次已從每分鐘的 %d 次額度扣除</item>
+    </plurals>
+    <plurals name="data_usage_budget_blocked">
+        <item quantity="one">Waiting, requests resume in %d second</item>
+        <item quantity="other">等待中，請求將於 %d 秒後恢復</item>
+    </plurals>
+</resources>

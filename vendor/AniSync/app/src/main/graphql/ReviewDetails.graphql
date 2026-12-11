@@ -1,0 +1,35 @@
+query ReviewDetails($id: Int) {
+    Review(id: $id) {
+        id
+        summary
+        body(asHtml: true, htmlVersion: 2)
+        score
+        rating
+        ratingAmount
+        userRating
+        createdAt
+        user {
+            name
+            avatar {
+                medium
+                large
+            }
+        }
+        media {
+            id
+            title {
+                userPreferred
+                romaji
+                english
+                native
+            }
+            coverImage {
+              medium
+              large
+              extraLarge
+              color
+            }
+            bannerImage
+        }
+    }
+}

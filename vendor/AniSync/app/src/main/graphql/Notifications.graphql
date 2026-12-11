@@ -1,0 +1,327 @@
+query GetNotifications(
+  $page: Int = 1,
+  $perPage: Int = 20,
+  # No default: AniList answers HTTP 500 to type_in: null, a variable left out is fine.
+  $typeIn: [NotificationType],
+  # Default false: resetting the unread count is a deliberate act of the inbox screen only.
+  $resetCount: Boolean = false
+) {
+  Page(page: $page, perPage: $perPage) {
+    pageInfo {
+      hasNextPage
+      currentPage
+    }
+    # AniList refuses the whole query past a complexity of 500, and every field of every type below
+    # counts (QueryComplexityTest). So no type asks for its own `type`, the mapper knows it already.
+    notifications(type_in: $typeIn, resetNotificationCount: $resetCount) {
+      ... on AiringNotification {
+        id
+        episode
+        contexts
+        createdAt
+        media {
+          ...NotifMedia
+        }
+      }
+      ... on FollowingNotification {
+        id
+        context
+        createdAt
+        user {
+          ...NotifUser
+        }
+      }
+      ... on FollowRequestNotification {
+        id
+        context
+        pending
+        createdAt
+        user {
+          ...NotifUser
+        }
+      }
+      ... on FollowRequestAcceptedNotification {
+        id
+        context
+        createdAt
+        user {
+          ...NotifUser
+        }
+      }
+      ... on ActivityLikeNotification {
+        id
+        activityId
+        context
+        createdAt
+        user {
+          ...NotifUser
+        }
+        activity {
+          ...NotifActivity
+        }
+      }
+      ... on ActivityReplyNotification {
+        id
+        activityId
+        context
+        createdAt
+        user {
+          ...NotifUser
+        }
+        activity {
+          ...NotifActivity
+        }
+      }
+      ... on ActivityReplySubscribedNotification {
+        id
+        activityId
+        context
+        createdAt
+        user {
+          ...NotifUser
+        }
+        activity {
+          ...NotifActivity
+        }
+      }
+      ... on ActivityReplyLikeNotification {
+        id
+        activityId
+        context
+        createdAt
+        user {
+          ...NotifUser
+        }
+        activity {
+          ...NotifActivity
+        }
+      }
+      ... on ActivityMentionNotification {
+        id
+        activityId
+        context
+        createdAt
+        user {
+          ...NotifUser
+        }
+        activity {
+          ...NotifActivity
+        }
+      }
+      ... on ActivityMessageNotification {
+        id
+        activityId
+        context
+        createdAt
+        user {
+          ...NotifUser
+        }
+        message {
+          id
+          message(asHtml: true, htmlVersion: 2)
+        }
+      }
+      ... on ThreadCommentReplyNotification {
+        id
+        context
+        createdAt
+        user {
+          ...NotifUser
+        }
+        thread {
+          id
+          title
+        }
+        comment {
+          id
+          comment(asHtml: true, htmlVersion: 2)
+        }
+      }
+      ... on ThreadCommentSubscribedNotification {
+        id
+        context
+        createdAt
+        user {
+          ...NotifUser
+        }
+        thread {
+          id
+          title
+        }
+        comment {
+          id
+          comment(asHtml: true, htmlVersion: 2)
+        }
+      }
+      ... on ThreadCommentMentionNotification {
+        id
+        context
+        createdAt
+        user {
+          ...NotifUser
+        }
+        thread {
+          id
+          title
+        }
+        comment {
+          id
+          comment(asHtml: true, htmlVersion: 2)
+        }
+      }
+      ... on ThreadLikeNotification {
+        id
+        context
+        createdAt
+        user {
+          ...NotifUser
+        }
+        thread {
+          id
+          title
+        }
+      }
+      ... on ThreadCommentLikeNotification {
+        id
+        context
+        createdAt
+        user {
+          ...NotifUser
+        }
+        thread {
+          id
+          title
+        }
+        comment {
+          id
+          comment(asHtml: true, htmlVersion: 2)
+        }
+      }
+      ... on RelatedMediaAdditionNotification {
+        id
+        mediaId
+        context
+        createdAt
+        media {
+          ...NotifMedia
+        }
+      }
+      ... on MediaDataChangeNotification {
+        id
+        mediaId
+        context
+        reason
+        createdAt
+        media {
+          ...NotifMedia
+        }
+      }
+      ... on MediaMergeNotification {
+        id
+        mediaId
+        deletedMediaTitles
+        context
+        reason
+        createdAt
+        media {
+          ...NotifMedia
+        }
+      }
+      ... on MediaDeletionNotification {
+        id
+        deletedMediaTitle
+        context
+        reason
+        createdAt
+      }
+      ... on MediaSubmissionUpdateNotification {
+        id
+        contexts
+        status
+        notes
+        submittedTitle
+        createdAt
+        media {
+          ...NotifMedia
+        }
+      }
+      ... on StaffSubmissionUpdateNotification {
+        id
+        contexts
+        status
+        notes
+        createdAt
+        staff {
+          id
+          name {
+            userPreferred
+          }
+          image {
+            large
+          }
+        }
+      }
+      ... on CharacterSubmissionUpdateNotification {
+        id
+        contexts
+        status
+        notes
+        createdAt
+        character {
+          id
+          name {
+            userPreferred
+          }
+          image {
+            large
+          }
+        }
+      }
+    }
+  }
+}
+
+fragment NotifUser on User {
+  id
+  isBlocked
+  name
+  avatar {
+    large
+  }
+}
+
+fragment NotifMedia on Media {
+  id
+  # Only userPreferred: AniList builds it from the account's title language, which the app's setting
+  # mirrors, and the inbox is never cached. romaji, english and native would take the query past 500.
+  title {
+    userPreferred
+  }
+  coverImage {
+    medium
+    large
+    extraLarge
+  }
+  type
+}
+
+fragment NotifActivity on ActivityUnion {
+  __typename
+  ... on TextActivity {
+    id
+    text(asHtml: true, htmlVersion: 2)
+  }
+  ... on ListActivity {
+    id
+    type
+    status
+    progress
+    media {
+      ...NotifMedia
+    }
+  }
+  ... on MessageActivity {
+    id
+    message(asHtml: true, htmlVersion: 2)
+  }
+}

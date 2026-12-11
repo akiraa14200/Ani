@@ -1,0 +1,85 @@
+query SearchMedia(
+  $search: String,
+  $type: MediaType,
+  $page: Int,
+  $perPage: Int,
+  $sort: [MediaSort],
+  $genre_in: [String],
+  $genre_not_in: [String],
+  $tag_in: [String],
+  $tag_not_in: [String],
+  $format_in: [MediaFormat],
+  $status_in: [MediaStatus],
+  $source_in: [MediaSource],
+  $startDate_greater: FuzzyDateInt,
+  $startDate_lesser: FuzzyDateInt,
+  $season: MediaSeason,
+  $seasonYear: Int,
+  $weightedScore: Int,
+  $weightedScore_greater: Int,
+  $weightedScore_lesser: Int,
+  $episodes: Int,
+  $episodes_greater: Int,
+  $episodes_lesser: Int,
+  $chapters: Int,
+  $chapters_greater: Int,
+  $chapters_lesser: Int,
+  $countryOfOrigin: CountryCode,
+  $isAdult: Boolean
+) {
+  Page(page: $page, perPage: $perPage) {
+    pageInfo {
+      total
+      currentPage
+      hasNextPage
+    }
+    media(
+      search: $search,
+      type: $type,
+      sort: $sort,
+      genre_in: $genre_in,
+      genre_not_in: $genre_not_in,
+      tag_in: $tag_in,
+      tag_not_in: $tag_not_in,
+      format_in: $format_in,
+      status_in: $status_in,
+      source_in: $source_in,
+      startDate_greater: $startDate_greater,
+      startDate_lesser: $startDate_lesser,
+      season: $season,
+      seasonYear: $seasonYear,
+      weightedScore: $weightedScore,
+      weightedScore_greater: $weightedScore_greater,
+      weightedScore_lesser: $weightedScore_lesser,
+      episodes: $episodes,
+      episodes_greater: $episodes_greater,
+      episodes_lesser: $episodes_lesser,
+      chapters: $chapters,
+      chapters_greater: $chapters_greater,
+      chapters_lesser: $chapters_lesser,
+      countryOfOrigin: $countryOfOrigin,
+      isAdult: $isAdult
+    ) {
+      id
+      title {
+        userPreferred
+        romaji
+        english
+        native
+      }
+      coverImage {
+        medium
+        large
+        extraLarge
+      }
+      status
+      averageScore: weightedScore
+      episodes
+      chapters
+      volumes
+      type
+      format
+      genres
+    }
+  }
+}

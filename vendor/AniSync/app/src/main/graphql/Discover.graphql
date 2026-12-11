@@ -1,0 +1,97 @@
+query GetMediaBySort($sort: [MediaSort], $type: MediaType, $perPage: Int) {
+  Page(perPage: $perPage) {
+    media(sort: $sort, type: $type) {
+      id
+      title {
+        userPreferred
+        romaji
+        english
+        native
+      }
+      coverImage {
+        medium
+        large
+        extraLarge
+      }
+      ...MediaHeaderFields
+      bannerImage
+      genres
+      episodes
+      chapters
+      volumes
+      type
+      format
+      averageScore: weightedScore
+      seasonYear
+    }
+  }
+}
+
+query GetUpcomingMedia($perPage: Int, $type: MediaType, $status: MediaStatus) {
+  Page(perPage: $perPage) {
+    media(status: $status, type: $type, sort: [POPULARITY_DESC]) {
+      id
+        title {
+        userPreferred
+        romaji
+        english
+        native
+      }
+      coverImage {
+        medium
+        large
+        extraLarge
+      }
+      ...MediaHeaderFields
+      episodes
+      chapters
+      volumes
+      type
+      format
+      averageScore: weightedScore
+      season
+      seasonYear
+    }
+  }
+}
+
+query GetPaginatedMedia(
+  $page: Int,
+  $perPage: Int,
+  $sort: [MediaSort],
+  $type: MediaType,
+  $status: MediaStatus,
+  $format: MediaFormat
+) {
+  Page(page: $page, perPage: $perPage) {
+    pageInfo {
+      hasNextPage
+      currentPage
+      lastPage
+      total
+    }
+    media(sort: $sort, type: $type, status: $status, format: $format) {
+      id
+      title {
+        userPreferred
+        romaji
+        english
+        native
+      }
+      coverImage {
+        medium
+        large
+        extraLarge
+      }
+      ...MediaHeaderFields
+      episodes
+      chapters
+      volumes
+      type
+      format
+      averageScore: weightedScore
+      season
+      seasonYear
+    }
+  }
+}
