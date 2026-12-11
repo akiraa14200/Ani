@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
@@ -64,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import eu.kanade.tachiyomi.data.track.anilist.AnilistCatalogueApi
 import eu.kanade.tachiyomi.data.track.anilist.CatalogueManga
+import eu.kanade.tachiyomi.data.track.anilist.AiringEpisode
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.ui.base.controller.BaseComposeController
 import eu.kanade.tachiyomi.ui.manga.MangaDetailsController
@@ -71,6 +73,11 @@ import eu.kanade.tachiyomi.ui.source.BrowseController
 import eu.kanade.tachiyomi.util.view.withFadeTransaction
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlinx.serialization.json.Json
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -129,50 +136,45 @@ class HomeController : BaseComposeController() {
         ) {
             Surface(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
-                shape = RoundedCornerShape(30.dp),
+                shape = RoundedCornerShape(26.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 tonalElevation = 2.dp,
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 10.dp, top = 14.dp, bottom = 14.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("RYKO", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
-                        Text("ANIME • MANGA • DISCOVER", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Surface(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(22.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.58f),
+                    ) {
+                        SingleChoiceSegmentedButtonRow(
+                            modifier = Modifier.fillMaxWidth().padding(4.dp),
+                        ) {
+                            HomeMode.entries.forEachIndexed { index, item ->
+                                SegmentedButton(
+                                    selected = mode == item,
+                                    onClick = { mode = item },
+                                    shape = SegmentedButtonDefaults.itemShape(index = index, count = HomeMode.entries.size),
+                                    label = {
+                                        Text(
+                                            if (item == HomeMode.Anime) "Anime" else "Manga",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                    },
+                                )
+                            }
+                        }
                     }
                     androidx.compose.material3.FilledTonalIconButton(
                         onClick = { router.pushController(BrowseController().withFadeTransaction()) },
-                        modifier = Modifier.size(52.dp),
+                        modifier = Modifier.size(48.dp),
                         shape = RoundedCornerShape(18.dp),
                     ) {
                         Icon(Icons.Default.Search, contentDescription = "Search catalogue")
-                    }
-                }
-            }
-
-            Surface(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.58f),
-            ) {
-                SingleChoiceSegmentedButtonRow(
-                    modifier = Modifier.fillMaxWidth().padding(5.dp),
-                ) {
-                    HomeMode.entries.forEachIndexed { index, item ->
-                        SegmentedButton(
-                            selected = mode == item,
-                            onClick = { mode = item },
-                            shape = SegmentedButtonDefaults.itemShape(index = index, count = HomeMode.entries.size),
-                            label = {
-                                Text(
-                                    if (item == HomeMode.Anime) "Anime" else "Manga",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                            },
-                        )
                     }
                 }
             }
@@ -208,6 +210,8 @@ private class HomeFeedState {
     var popular by mutableStateOf<List<CatalogueManga>>(emptyList())
     var updated by mutableStateOf<List<CatalogueManga>>(emptyList())
     var slides by mutableStateOf<List<CarouselMedia>>(emptyList())
+    var airingEpisodes by mutableStateOf<List<AiringEpisode>>(emptyList())
+    var airingLoading by mutableStateOf(true)
     var loading by mutableStateOf(true)
     var refreshing by mutableStateOf(false)
     var error by mutableStateOf<String?>(null)
@@ -231,6 +235,8 @@ private fun AniListHomeFeed(
     val popular = feedState.popular
     val updated = feedState.updated
     val slides = feedState.slides
+    val airingEpisodes = feedState.airingEpisodes
+    val airingLoading = feedState.airingLoading
     val loading = feedState.loading
     val refreshing = feedState.refreshing
     val error = feedState.error
@@ -251,6 +257,14 @@ private fun AniListHomeFeed(
         runCatching { catalogueApi.discover(type, "UPDATED_AT_DESC", force) }
             .onSuccess { feedState.updated = it }
             .onFailure { failures += "Recently updated: ${it.message ?: "unavailable"}" }
+        if (type == "ANIME") {
+            feedState.airingLoading = true
+            val now = System.currentTimeMillis() / 1000L
+            runCatching { catalogueApi.getAiringSchedule(now, now + 7L * 24L * 60L * 60L) }
+                .onSuccess { feedState.airingEpisodes = it }
+                .onFailure { feedState.airingEpisodes = emptyList() }
+            feedState.airingLoading = false
+        }
         feedState.error = failures.takeIf { it.size == 3 }?.joinToString("\n")
         feedState.loading = false
         feedState.refreshing = false
@@ -271,21 +285,15 @@ private fun AniListHomeFeed(
         contentPadding = PaddingValues(top = 16.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
-        item(key = "discover-header-$type") {
+        item(key = "refresh-$type") {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+                horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Column {
-                    Text("Discover", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                    Text(if (type == "ANIME") "Explore anime on AniList" else "Explore manga on AniList", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (refreshing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                    IconButton(onClick = { feedState.refreshToken++ }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh catalogue")
-                    }
+                if (refreshing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                IconButton(onClick = { feedState.refreshToken++ }) {
+                    Icon(Icons.Default.Refresh, contentDescription = "Refresh catalogue")
                 }
             }
         }
@@ -330,6 +338,20 @@ private fun AniListHomeFeed(
                 HomePosterSection("Trending", trending, onBrowse) { onMediaClick(it) }
             }
         }
+        if (type == "ANIME") {
+            item(key = "airing-schedule-$type") {
+                AiringScheduleSection(
+                    episodes = airingEpisodes,
+                    loading = airingLoading,
+                    onMediaClick = { id ->
+                        scope.launch {
+                            runCatching { catalogueApi.getMediaByIds("ANIME", listOf(id.toInt())) }
+                                .getOrNull()?.firstOrNull()?.let(onMediaClick)
+                        }
+                    },
+                )
+            }
+        }
         if (popular.isNotEmpty()) {
             item(key = "popular-$type") {
                 HomePosterSection("Popular", popular, onBrowse) { onMediaClick(it) }
@@ -343,6 +365,146 @@ private fun AniListHomeFeed(
         if (!loading && trending.isEmpty() && popular.isEmpty() && updated.isEmpty() && error == null) {
             item(key = "empty-$type") {
                 Text("No catalogue titles are available right now.", modifier = Modifier.padding(horizontal = 18.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AiringScheduleSection(
+    episodes: List<AiringEpisode>,
+    loading: Boolean,
+    onMediaClick: (Long) -> Unit,
+) {
+    val today = remember { LocalDate.now() }
+    var selectedDay by rememberSaveable { mutableStateOf(today.toEpochDay()) }
+    val selectedDate = LocalDate.ofEpochDay(selectedDay)
+    val days = remember(today) { (0..6).map { today.plusDays(it.toLong()) } }
+    val zone = remember { ZoneId.systemDefault() }
+    val dayEpisodes = episodes.filter {
+        Instant.ofEpochSecond(it.airingAt).atZone(zone).toLocalDate() == selectedDate
+    }.sortedBy { it.airingAt }
+    val releaseDays = remember(episodes, zone) {
+        episodes.map { Instant.ofEpochSecond(it.airingAt).atZone(zone).toLocalDate().toEpochDay() }.toSet()
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Anime Schedule", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text("Never miss an episode", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer) {
+                Icon(Icons.Default.CalendarMonth, contentDescription = "AniList airing calendar", modifier = Modifier.padding(10.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+            }
+        }
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 18.dp),
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            items(days, key = { it.toEpochDay() }) { day ->
+                val epochDay = day.toEpochDay()
+                val selected = epochDay == selectedDay
+                Surface(
+                    onClick = { selectedDay = epochDay },
+                    shape = RoundedCornerShape(17.dp),
+                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer,
+                    contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                ) {
+                    Column(
+                        Modifier.width(43.dp).padding(vertical = 9.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(day.format(DateTimeFormatter.ofPattern("EEE", Locale.getDefault())).uppercase(Locale.getDefault()), style = MaterialTheme.typography.labelSmall)
+                        Text(day.dayOfMonth.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Box(Modifier.size(5.dp).clip(CircleShape).background(
+                            if (epochDay in releaseDays) {
+                                if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary
+                            } else Color.Transparent,
+                        ))
+                    }
+                }
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                selectedDate.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault())),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text("${dayEpisodes.size} releases", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+        }
+        when {
+            loading -> Box(Modifier.fillMaxWidth().padding(22.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+            }
+            dayEpisodes.isEmpty() -> Text(
+                "No scheduled episodes for this day.",
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            else -> Column(
+                Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                dayEpisodes.take(5).forEachIndexed { index, episode ->
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        Column(
+                            Modifier.width(52.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Text(
+                                DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault()).withZone(zone).format(Instant.ofEpochSecond(episode.airingAt)),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Box(Modifier.size(10.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+                            if (index != dayEpisodes.take(5).lastIndex) {
+                                Box(Modifier.width(2.dp).height(72.dp).background(MaterialTheme.colorScheme.outlineVariant))
+                            }
+                        }
+                        Card(
+                            onClick = { onMediaClick(episode.media.id) },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(9.dp),
+                                horizontalArrangement = Arrangement.spacedBy(11.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                AsyncImage(
+                                    model = episode.media.coverImage.large,
+                                    contentDescription = episode.media.title.userPreferred,
+                                    modifier = Modifier.width(58.dp).height(78.dp).clip(RoundedCornerShape(12.dp)),
+                                    contentScale = ContentScale.Crop,
+                                )
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(episode.media.title.userPreferred, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    Text("Episode ${episode.episode}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("Upcoming episode", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                }
+                                Icon(Icons.Default.Info, contentDescription = "View anime details", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
             }
         }
     }
