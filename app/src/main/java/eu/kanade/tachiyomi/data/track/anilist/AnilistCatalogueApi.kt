@@ -40,9 +40,9 @@ class AnilistCatalogueApi(client: OkHttpClient, private val json: Json) {
                 put("search", search?.takeIf { it.isNotBlank() }?.let(::JsonPrimitive) ?: JsonNull)
             }
         }
-        catalogueClient.newCall(POST(API_URL, body = payload.toString().toRequestBody(jsonMime)))
+        val response = catalogueClient.newCall(POST(API_URL, body = payload.toString().toRequestBody(jsonMime)))
             .awaitSuccess().parseAs<CatalogueResponse>()
-            .data.page.let { CataloguePage(it.media, it.pageInfo.hasNextPage) }
+        response.requireData().page.let { CataloguePage(it.media, it.pageInfo?.hasNextPage ?: false) }
     }
 
     /** Three Home sections use independent cache keys and a 30-minute memory TTL. */
@@ -66,7 +66,7 @@ class AnilistCatalogueApi(client: OkHttpClient, private val json: Json) {
             val response = catalogueClient.newCall(
                 POST(API_URL, body = payload.toString().toRequestBody(jsonMime)),
             ).awaitSuccess().parseAs<CatalogueResponse>()
-            response.data.page.media.also { cache[key] = CachedDiscover(System.currentTimeMillis(), it) }
+            response.requireData().page.media.also { cache[key] = CachedDiscover(System.currentTimeMillis(), it) }
         }
     }
 
@@ -80,8 +80,10 @@ class AnilistCatalogueApi(client: OkHttpClient, private val json: Json) {
                 put("ids", kotlinx.serialization.json.buildJsonArray { safeIds.forEach { add(JsonPrimitive(it)) } })
             }
         }
-        catalogueClient.newCall(POST(API_URL, body = payload.toString().toRequestBody(jsonMime)))
-            .awaitSuccess().parseAs<MediaListResponse>().data.media
+        val response = catalogueClient.newCall(POST(API_URL, body = payload.toString().toRequestBody(jsonMime)))
+            .awaitSuccess().parseAs<MediaListResponse>()
+        response.errors?.takeIf { it.isNotEmpty() }?.let { throw IllegalStateException(it.joinToString { error -> error.message }) }
+        response.data?.media ?: throw IllegalStateException("AniList returned no media data")
     }
 
     private data class CachedDiscover(val savedAt: Long, val media: List<CatalogueManga>)
@@ -156,10 +158,24 @@ class AnilistCatalogueApi(client: OkHttpClient, private val json: Json) {
 data class CataloguePage(val media: List<CatalogueManga>, val hasNextPage: Boolean)
 
 @Serializable
-private data class CatalogueResponse(val data: CatalogueData)
+private data class CatalogueResponse(
+    val data: CatalogueData? = null,
+    val errors: List<GraphQlError>? = null,
+) {
+    fun requireData(): CatalogueData {
+        errors?.takeIf { it.isNotEmpty() }?.let { throw IllegalStateException(it.joinToString { error -> error.message }) }
+        return data ?: throw IllegalStateException("AniList returned no catalogue data")
+    }
+}
 
 @Serializable
-private data class MediaListResponse(val data: MediaListData)
+private data class MediaListResponse(
+    val data: MediaListData? = null,
+    val errors: List<GraphQlError>? = null,
+)
+
+@Serializable
+private data class GraphQlError(val message: String)
 
 @Serializable
 private data class MediaListData(
