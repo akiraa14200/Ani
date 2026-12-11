@@ -1,0 +1,35 @@
+name: Replace main from 9tail snapshot
+
+on:
+  push:
+    paths:
+      - ".github/workflows/replace-from-9tail.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  replace:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout exact source snapshot
+        uses: actions/checkout@v4
+        with:
+          repository: akiraa14200/9tail
+          ref: c506a3046c17da2f223e133392bd7a1291f458f1
+          fetch-depth: 0
+          submodules: recursive
+      - name: Commit exact source tree and update Ani main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euxo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add ani "https://x-access-token:${GH_TOKEN}@github.com/akiraa14200/Ani.git"
+          git fetch ani main
+          parent="$(git rev-parse ani/main)"
+          tree="$(git rev-parse HEAD^{tree})"
+          replacement="$(git commit-tree "$tree" -p "$parent" -m "Replace Ani contents with exact 9tail snapshot c506a304")"
+          git push ani "$replacement:refs/heads/main"
