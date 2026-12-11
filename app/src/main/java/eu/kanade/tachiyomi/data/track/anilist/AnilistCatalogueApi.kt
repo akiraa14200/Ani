@@ -210,6 +210,8 @@ data class CatalogueManga(
     val averageScore: Int? = null,
     val popularity: Int? = null,
     val startDate: CatalogueDate? = null,
+    val genres: List<String> = emptyList(),
+    val bannerImage: String? = null,
 )
 
 @Serializable
