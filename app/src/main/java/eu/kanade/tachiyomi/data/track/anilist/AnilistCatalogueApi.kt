@@ -83,7 +83,7 @@ class AnilistCatalogueApi(client: OkHttpClient, private val json: Json) {
         val response = catalogueClient.newCall(POST(API_URL, body = payload.toString().toRequestBody(jsonMime)))
             .awaitSuccess().parseAs<MediaListResponse>()
         response.errors?.takeIf { it.isNotEmpty() }?.let { throw IllegalStateException(it.joinToString { error -> error.message }) }
-        response.data?.media ?: throw IllegalStateException("AniList returned no media data")
+        response.data?.page?.media ?: throw IllegalStateException("AniList returned no media data")
     }
 
     private data class CachedDiscover(val savedAt: Long, val media: List<CatalogueManga>)
