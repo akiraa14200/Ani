@@ -2,6 +2,7 @@ package ryko.presentation.theme
 
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
@@ -40,6 +41,7 @@ fun RykoTheme(content: @Composable () -> Unit) {
         colorScheme = colourScheme!!,
         typography = Typography(),
         shapes = expressiveShapes,
+        motionScheme = MotionScheme.expressive(),
         content = content,
     )
 }
