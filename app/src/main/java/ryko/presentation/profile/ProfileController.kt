@@ -179,10 +179,33 @@ private fun FavouriteSection(favourites: JsonObject?) {
 
 @Composable
 private fun ActivitySection(activities: JsonArray?) {
+    var month by remember { mutableStateOf(true) }
+    val days = if (month) 30 else 7
+    val nowDay = System.currentTimeMillis() / 86_400_000L
+    val activityDays = activities.orEmpty().mapNotNull { element ->
+        element.jsonObject["createdAt"]?.jsonPrimitive?.contentOrNull?.toLongOrNull()?.div(86_400L)
+    }
+    val counts = (days - 1 downTo 0).map { offset -> activityDays.count { it == nowDay - offset } }
+    val maxCount = counts.maxOrNull()?.coerceAtLeast(1) ?: 1
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Recent activity", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text("Activity history", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Surface(onClick = { month = true }, shape = CircleShape, color = if (month) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer) {
+                Text("Month", Modifier.padding(horizontal = 16.dp, vertical = 9.dp), color = if (month) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Surface(onClick = { month = false }, shape = CircleShape, color = if (!month) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer) {
+                Text("Week", Modifier.padding(horizontal = 16.dp, vertical = 9.dp), color = if (!month) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Row(Modifier.fillMaxWidth().height(76.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
+            counts.forEach { count ->
+                Box(Modifier.weight(1f).height((8 + (count.toFloat() / maxCount * 58)).dp).clip(RoundedCornerShape(4.dp)).background(if (count == 0) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.primary.copy(alpha = .35f + .65f * count / maxCount)))
+            }
+        }
+        Text("Based on the latest 50 AniList list updates.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Recent activity", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         if (activities.isNullOrEmpty()) Text("No recent list activity available.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        activities.orEmpty().forEach { element ->
+        activities.orEmpty().take(12).forEach { element ->
             val activity = element.jsonObject
             val media = activity["media"]?.jsonObject
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
