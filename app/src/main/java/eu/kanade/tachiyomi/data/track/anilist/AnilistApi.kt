@@ -165,14 +165,9 @@ class AnilistApi(val client: OkHttpClient, interceptor: AnilistInterceptor) {
         return withIOContext {
             val userId = getCurrentUser().first
             val query = """
-                query RykoProfile($userId: Int!) {
+                query RykoProfile(${'$'}userId: Int!) {
                   Viewer {
-                    id
-                    name
-                    about
-                    banner
-                    siteUrl
-                    createdAt
+                    id name about banner siteUrl createdAt
                     avatar { large }
                     favourites {
                       anime { nodes { title { userPreferred } coverImage { large } } }
@@ -184,43 +179,15 @@ class AnilistApi(val client: OkHttpClient, interceptor: AnilistInterceptor) {
                       manga { count chaptersRead volumesRead meanScore }
                     }
                   }
-                  anime: MediaListCollection(userId: $userId, type: ANIME, sort: UPDATED_TIME_DESC) {
-                    lists {
-                      name
-                      status
-                      entries {
-                        id
-                        status
-                        progress
-                        score
-                        media {
-                          id
-                          title { userPreferred }
-                          coverImage { large }
-                          episodes
-                          chapters
-                        }
-                      }
-                    }
-                    }
+                  anime: MediaListCollection(userId: ${'$'}userId, type: ANIME, sort: UPDATED_TIME_DESC) {
+                    lists { name status entries { id status progress score media { id title { userPreferred } coverImage { large } episodes chapters } } }
                   }
-                  manga: MediaListCollection(userId: $userId, type: MANGA, sort: UPDATED_TIME_DESC) {
-                    lists {
-                      name
-                      status
-                      entries {
-                        id
-                        status
-                        progress
-                        score
-                        media {
-                          id
-                          title { userPreferred }
-                          coverImage { large }
-                          episodes
-                          chapters
-                        }
-                      }
+                  manga: MediaListCollection(userId: ${'$'}userId, type: MANGA, sort: UPDATED_TIME_DESC) {
+                    lists { name status entries { id status progress score media { id title { userPreferred } coverImage { large } episodes chapters } } }
+                  }
+                  activityPage: Page {
+                    activities(userId: ${'$'}userId, sort: ID_DESC, perPage: 12) {
+                      ... on ListActivity { id status progress createdAt media { title { userPreferred } coverImage { large } } }
                     }
                   }
                 }
