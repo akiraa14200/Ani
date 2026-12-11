@@ -164,8 +164,11 @@ class AnilistApi(val client: OkHttpClient, interceptor: AnilistInterceptor) {
     suspend fun getProfileData(): JsonObject {
         return withIOContext {
             val userId = getCurrentUser().first
+            // Keep this profile request to the stable Viewer and list fields.
+            // Activity feeds and favourites are optional and must not prevent
+            // the core profile from loading.
             val query = """
-                query RykoProfile(${'$'}userId: Int!) {
+                query RykoProfile($userId: Int!) {
                   Viewer {
                     id
                     name
@@ -176,30 +179,18 @@ class AnilistApi(val client: OkHttpClient, interceptor: AnilistInterceptor) {
                     avatar { large }
                     favourites {
                       anime { nodes { title { userPreferred } coverImage { large } } }
-                      manga { nodes { title { userPreferred } coverImage { large } } }
-                      characters { nodes { name { full } image { large } } }
+                      manga { nodes { title { userPreferred } } }
                     }
                     statistics {
                       anime { count episodesWatched minutesWatched meanScore }
                       manga { count chaptersRead volumesRead meanScore }
                     }
                   }
-                  anime: MediaListCollection(userId: ${'$'}userId, type: ANIME) {
+                  anime: MediaListCollection(userId: $userId, type: ANIME) {
                     lists { name status entries { id status progress score media { id title { userPreferred } coverImage { large } episodes chapters } } }
                   }
-                  manga: MediaListCollection(userId: ${'$'}userId, type: MANGA) {
+                  manga: MediaListCollection(userId: $userId, type: MANGA) {
                     lists { name status entries { id status progress score media { id title { userPreferred } coverImage { large } episodes chapters } } }
-                  }
-                  activityPage: Page(perPage: 50) {
-                    activities(userId: ${'$'}userId, sort: ID_DESC) {
-                      ... on ListActivity {
-                        id
-                        status
-                        progress
-                        createdAt
-                        media { title { userPreferred } coverImage { large } }
-                      }
-                    }
                   }
                 }
             """.trimIndent()
@@ -207,9 +198,28 @@ class AnilistApi(val client: OkHttpClient, interceptor: AnilistInterceptor) {
                 put("query", query)
                 putJsonObject("variables") { put("userId", userId) }
             }
-            authClient.newCall(POST(API_URL, body = payload.toString().toRequestBody(jsonMime)))
-                .awaitSuccess()
-                .parseAs<JsonObject>()
+            val request = POST(API_URL, body = payload.toString().toRequestBody(jsonMime))
+            authClient.newCall(request).execute().use { response ->
+                val responseText = response.body?.string().orEmpty()
+                val result = runCatching {
+                    kotlinx.serialization.json.Json.parseToJsonElement(responseText).jsonObject
+                }.getOrElse {
+                    throw java.io.IOException("AniList returned an unreadable response (HTTP ${response.code}).", it)
+                }
+                val errors = result["errors"]?.let { errorElement ->
+                    (errorElement as? kotlinx.serialization.json.JsonArray)
+                        ?.joinToString("; ") { error ->
+                            (error as? kotlinx.serialization.json.JsonObject)
+                                ?.get("message")
+                                ?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
+                                .orEmpty()
+                        }
+                }.orEmpty()
+                if (!response.isSuccessful || errors.isNotBlank()) {
+                    throw java.io.IOException(errors.ifBlank { "AniList HTTP ${response.code}" })
+                }
+                result
+            }
         }
     }
 
