@@ -20,7 +20,7 @@ jobs:
           ref: c506a3046c17da2f223e133392bd7a1291f458f1
           fetch-depth: 0
           submodules: recursive
-      - name: Replace application source while retaining target workflow
+      - name: Replace source and preserve existing target workflows
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -29,13 +29,9 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git remote add ani "https://x-access-token:${GH_TOKEN}@github.com/akiraa14200/Ani.git"
           git fetch ani main
-          mkdir -p .github/workflows
-          git show ani/main:.github/workflows/replace-from-9tail.yml > .github/workflows/replace-from-9tail.yml
-          git rm -rf .github/workflows || true
-          mkdir -p .github/workflows
-          git show ani/main:.github/workflows/replace-from-9tail.yml > .github/workflows/replace-from-9tail.yml
-          git add -f .github/workflows/replace-from-9tail.yml
+          git checkout ani/main -- .github/workflows
+          git add -A
           parent="$(git rev-parse ani/main)"
-          tree="$(git rev-parse HEAD^{tree})"
-          replacement="$(git commit-tree "$tree" -p "$parent" -m "Replace Ani app source with exact 9tail snapshot c506a304")"
+          tree="$(git write-tree)"
+          replacement="$(git commit-tree "$tree" -p "$parent" -m "Replace Ani source with exact 9tail snapshot c506a304; preserve target Actions workflows")"
           git push ani "$replacement:refs/heads/main"
