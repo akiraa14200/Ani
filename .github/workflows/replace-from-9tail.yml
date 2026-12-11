@@ -1,0 +1,29 @@
+name: Replace main from 9tail snapshot
+
+on:
+  push:
+    paths:
+      - ".github/workflows/replace-from-9tail.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  replace:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout exact source snapshot
+        uses: actions/checkout@v4
+        with:
+          repository: akiraa14200/9tail
+          ref: c506a3046c17da2f223e133392bd7a1291f458f1
+          fetch-depth: 0
+          submodules: recursive
+      - name: Force replace Ani main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/akiraa14200/Ani.git" HEAD:refs/heads/main
