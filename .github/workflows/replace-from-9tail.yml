@@ -20,10 +20,14 @@ jobs:
           ref: c506a3046c17da2f223e133392bd7a1291f458f1
           fetch-depth: 0
           submodules: recursive
-      - name: Force replace Ani main
+      - name: Create replacement commit and advance main
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git push --force "https://x-access-token:${GH_TOKEN}@github.com/akiraa14200/Ani.git" HEAD:refs/heads/main
+          set -euxo pipefail
+          git remote add ani "https://x-access-token:${GH_TOKEN}@github.com/akiraa14200/Ani.git"
+          git fetch ani main
+          parent="$(git rev-parse ani/main)"
+          tree="$(git rev-parse HEAD^{tree})"
+          replacement="$(git commit-tree "$tree" -p "$parent" -m "Replace Ani contents with 9tail snapshot c506a304")"
+          git push ani "$replacement:refs/heads/main"
