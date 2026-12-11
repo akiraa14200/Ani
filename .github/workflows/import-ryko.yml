@@ -39,6 +39,8 @@ jobs:
             echo 'No source changes to commit.'
           else
             git commit -m 'Import Ryko successful build source snapshot'
+            git fetch origin import/ryko-successful-build-48046800630
+            git rebase origin/import/ryko-successful-build-48046800630
             git push origin HEAD:import/ryko-successful-build-48046800630
           fi
 
