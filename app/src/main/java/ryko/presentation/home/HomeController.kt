@@ -81,6 +81,8 @@ class HomeController : BaseComposeController() {
         var mode by rememberSaveable { mutableStateOf(HomeMode.Anime) }
         val animeState = rememberLazyListState()
         val mangaState = rememberLazyListState()
+        val animeFeedState = remember { HomeFeedState() }
+        val mangaFeedState = remember { HomeFeedState() }
         var selectedMedia by remember { mutableStateOf<CatalogueManga?>(null) }
         var selectedMediaType by remember { mutableStateOf("ANIME") }
         var showReadPicker by remember { mutableStateOf(false) }
@@ -142,6 +144,7 @@ class HomeController : BaseComposeController() {
                 HomeMode.Anime -> AniListHomeFeed(
                     type = "ANIME",
                     listState = animeState,
+                    feedState = animeFeedState,
                     catalogueApi = catalogueApi,
                     carouselRepository = carouselRepository,
                     onSearch = { router.pushController(BrowseController().withFadeTransaction()) },
@@ -151,6 +154,7 @@ class HomeController : BaseComposeController() {
                 HomeMode.Manga -> AniListHomeFeed(
                     type = "MANGA",
                     listState = mangaState,
+                    feedState = mangaFeedState,
                     catalogueApi = catalogueApi,
                     carouselRepository = carouselRepository,
                     onSearch = { router.pushController(BrowseController().withFadeTransaction()) },
@@ -163,9 +167,23 @@ class HomeController : BaseComposeController() {
 }
 
 @Composable
+private class HomeFeedState {
+    var trending by mutableStateOf<List<CatalogueManga>>(emptyList())
+    var popular by mutableStateOf<List<CatalogueManga>>(emptyList())
+    var updated by mutableStateOf<List<CatalogueManga>>(emptyList())
+    var slides by mutableStateOf<List<CarouselMedia>>(emptyList())
+    var loading by mutableStateOf(true)
+    var refreshing by mutableStateOf(false)
+    var error by mutableStateOf<String?>(null)
+    var carouselLoading by mutableStateOf(true)
+    var refreshToken by mutableStateOf(0)
+}
+
+@Composable
 private fun AniListHomeFeed(
     type: String,
     listState: LazyListState,
+    feedState: HomeFeedState,
     catalogueApi: AnilistCatalogueApi,
     carouselRepository: GoogleSheetCarouselRepository,
     onSearch: () -> Unit,
@@ -173,42 +191,42 @@ private fun AniListHomeFeed(
     onMediaClick: (CatalogueManga) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    var trending by remember(type) { mutableStateOf<List<CatalogueManga>>(emptyList()) }
-    var popular by remember(type) { mutableStateOf<List<CatalogueManga>>(emptyList()) }
-    var updated by remember(type) { mutableStateOf<List<CatalogueManga>>(emptyList()) }
-    var slides by remember(type) { mutableStateOf<List<CarouselMedia>>(emptyList()) }
-    var loading by remember(type) { mutableStateOf(true) }
-    var refreshing by remember(type) { mutableStateOf(false) }
-    var error by remember(type) { mutableStateOf<String?>(null) }
-    var carouselLoading by remember(type) { mutableStateOf(true) }
-    var refreshToken by remember(type) { mutableStateOf(0) }
+    val trending = feedState.trending
+    val popular = feedState.popular
+    val updated = feedState.updated
+    val slides = feedState.slides
+    val loading = feedState.loading
+    val refreshing = feedState.refreshing
+    val error = feedState.error
+    val carouselLoading = feedState.carouselLoading
+    val refreshToken = feedState.refreshToken
 
     suspend fun load(force: Boolean) {
         val initial = trending.isEmpty() && popular.isEmpty() && updated.isEmpty()
-        if (initial) loading = true else refreshing = true
-        error = null
+        if (initial) feedState.loading = true else feedState.refreshing = true
+        feedState.error = null
         val failures = mutableListOf<String>()
         runCatching { catalogueApi.discover(type, "TRENDING_DESC", force) }
-            .onSuccess { trending = it }
+            .onSuccess { feedState.trending = it }
             .onFailure { failures += "Trending: ${it.message ?: "unavailable"}" }
         runCatching { catalogueApi.discover(type, "POPULARITY_DESC", force) }
-            .onSuccess { popular = it }
+            .onSuccess { feedState.popular = it }
             .onFailure { failures += "Popular: ${it.message ?: "unavailable"}" }
         runCatching { catalogueApi.discover(type, "UPDATED_AT_DESC", force) }
-            .onSuccess { updated = it }
+            .onSuccess { feedState.updated = it }
             .onFailure { failures += "Recently updated: ${it.message ?: "unavailable"}" }
-        error = failures.takeIf { it.size == 3 }?.joinToString("\n")
-        loading = false
-        refreshing = false
+        feedState.error = failures.takeIf { it.size == 3 }?.joinToString("\n")
+        feedState.loading = false
+        feedState.refreshing = false
     }
 
     LaunchedEffect(type, refreshToken) {
         load(force = refreshToken > 0)
     }
     LaunchedEffect(type, refreshToken) {
-        carouselLoading = true
-        slides = runCatching { carouselRepository.load(type, forceRefresh = refreshToken > 0) }.getOrDefault(emptyList())
-        carouselLoading = false
+        feedState.carouselLoading = true
+        feedState.slides = runCatching { carouselRepository.load(type, forceRefresh = refreshToken > 0) }.getOrDefault(emptyList())
+        feedState.carouselLoading = false
     }
 
     LazyColumn(
@@ -229,7 +247,7 @@ private fun AniListHomeFeed(
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (refreshing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                    IconButton(onClick = { refreshToken++ }) {
+                    IconButton(onClick = { feedState.refreshToken++ }) {
                         Text("↻", style = MaterialTheme.typography.titleLarge)
                     }
                 }
@@ -266,7 +284,7 @@ private fun AniListHomeFeed(
                 Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Catalogue unavailable", style = MaterialTheme.typography.titleMedium)
                     Text(error.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                    Button(onClick = { refreshToken++ }) { Text("Try again") }
+                    Button(onClick = { feedState.refreshToken++ }) { Text("Try again") }
                 }
             }
         }
