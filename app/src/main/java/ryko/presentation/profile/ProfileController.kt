@@ -21,6 +21,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import coil3.compose.AsyncImage
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.track.TrackManager
@@ -66,6 +69,33 @@ class ProfileController : BaseComposeController() {
                 Button(onClick = { refresh++ }) { Text("Retry") }
             }
             else -> ProfilePage(profile!!, { router.pushController(SettingsMainController().withFadeTransaction()) }, { refresh++ })
+        }
+    }
+}
+
+@Composable
+private fun ProfileSectionSelector(
+    selected: String,
+    options: List<String>,
+    onSelected: (String) -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+    ) {
+        options.forEachIndexed { index, option ->
+            ToggleButton(
+                checked = selected == option,
+                onCheckedChange = { onSelected(option) },
+                modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
+                shapes = when (index) {
+                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                    options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                },
+            ) {
+                Text(option, maxLines = 1, style = MaterialTheme.typography.labelSmall)
+            }
         }
     }
 }
@@ -151,26 +181,11 @@ private fun GuestProfilePage(onConnect: () -> Unit) {
             }
         }
         item {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                listOf("Overview", "Statistics", "Activity", "Anime", "Manga").forEach { tab ->
-                    val selected = section == tab
-                    Surface(
-                        onClick = { section = tab },
-                        shape = CircleShape,
-                        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text(
-                            tab,
-                            Modifier.padding(vertical = 10.dp, horizontal = 2.dp),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                        )
-                    }
-                }
-            }
+            ProfileSectionSelector(
+                selected = section,
+                options = listOf("Overview", "Statistics", "Activity", "Anime", "Manga"),
+                onSelected = { section = it },
+            )
         }
         item {
             Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
@@ -254,14 +269,11 @@ private fun ProfilePage(result: JsonObject, onSettings: () -> Unit, onRefresh: (
             }
         }
         item {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                listOf("Overview", "Statistics", "Activity", "Anime", "Manga").forEach { tab ->
-                    val selected = section == tab
-                    Surface(onClick = { section = tab }, shape = CircleShape, color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.weight(1f)) {
-                        Text(tab, Modifier.padding(vertical = 10.dp, horizontal = 2.dp), style = MaterialTheme.typography.labelSmall, color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                    }
-                }
-            }
+            ProfileSectionSelector(
+                selected = section,
+                options = listOf("Overview", "Statistics", "Activity", "Anime", "Manga"),
+                onSelected = { section = it },
+            )
         }
         if (section == "Overview" || section == "Anime") item { ProfileListSection("Anime list", data["anime"]?.jsonObject) }
         if (section == "Overview" || section == "Manga") item { ProfileListSection("Manga list", data["manga"]?.jsonObject) }
@@ -313,13 +325,21 @@ private fun ActivitySection(activities: JsonArray?) {
     val maxCount = counts.maxOrNull()?.coerceAtLeast(1) ?: 1
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Activity history", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Surface(onClick = { month = true }, shape = CircleShape, color = if (month) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer) {
-                Text("Month", Modifier.padding(horizontal = 16.dp, vertical = 9.dp), color = if (month) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Surface(onClick = { month = false }, shape = CircleShape, color = if (!month) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer) {
-                Text("Week", Modifier.padding(horizontal = 16.dp, vertical = 9.dp), color = if (!month) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+        ) {
+            ToggleButton(
+                checked = month,
+                onCheckedChange = { month = true },
+                shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
+                modifier = Modifier.semantics { role = Role.RadioButton },
+            ) { Text("Month") }
+            ToggleButton(
+                checked = !month,
+                onCheckedChange = { month = false },
+                shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
+                modifier = Modifier.semantics { role = Role.RadioButton },
+            ) { Text("Week") }
         }
         Row(Modifier.fillMaxWidth().height(76.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
             counts.forEach { count ->
@@ -345,7 +365,7 @@ private fun ActivitySection(activities: JsonArray?) {
 
 @Composable
 private fun ProfileStat(label: String, value: Int, modifier: Modifier) {
-    Card(modifier, shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
+    Card(modifier, shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
         Column(Modifier.padding(vertical = 12.dp, horizontal = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(value.toString(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
