@@ -35,3 +35,5 @@ jobs:
           tree="$(git write-tree)"
           replacement="$(git commit-tree "$tree" -p "$parent" -m "Replace Ani source with exact 9tail snapshot c506a304; preserve target Actions workflows")"
           git push ani "$replacement:refs/heads/main"
+
+# Retry replacement after restoring source workflow paths.
