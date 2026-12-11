@@ -22,6 +22,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -131,7 +139,7 @@ class HomeController : BaseComposeController() {
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 ) {
                     Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                        Text("⌕", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
+                        Icon(Icons.Default.Search, contentDescription = "Search catalogue", tint = MaterialTheme.colorScheme.onSurface)
                     }
                 }
             }
@@ -256,7 +264,7 @@ private fun AniListHomeFeed(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (refreshing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                     IconButton(onClick = { feedState.refreshToken++ }) {
-                        Text("↻", style = MaterialTheme.typography.titleLarge)
+                        Icon(Icons.Default.Refresh, contentDescription = "Refresh catalogue")
                     }
                 }
             }
@@ -505,7 +513,7 @@ private fun CatalogueDetail(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(onClick = onBack) {
-                        Text("‹", style = MaterialTheme.typography.headlineLarge, color = Color.White)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
                     }
                     TextButton(onClick = { uriHandler.openUri(aniListUrl) }) {
                         Text("Open AniList", color = Color.White, fontWeight = FontWeight.Bold)
@@ -550,7 +558,7 @@ private fun CatalogueDetail(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("★", color = Color(0xFFFFC34D), style = MaterialTheme.typography.titleMedium)
+                        Icon(Icons.Default.Star, contentDescription = "AniList score", tint = Color(0xFFFFC34D))
                         Text(media.averageScore?.let { "%.1f".format(it / 10f) } ?: "N/A", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Text("AniList score", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -619,7 +627,7 @@ private fun CatalogueDetail(
         item(key = "detail-tabs-\${media.id}") {
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primaryContainer) {
-                    Text("ⓘ  Overview", modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp), color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                    Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(16.dp)); Text("Overview", color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold) }
                 }
                 Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceContainer) {
                     Text("Information", modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp), style = MaterialTheme.typography.labelLarge)
