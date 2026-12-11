@@ -202,6 +202,7 @@ class AnilistApi(val client: OkHttpClient, interceptor: AnilistInterceptor) {
                         }
                       }
                     }
+                    }
                   }
                   manga: MediaListCollection(userId: $userId, type: MANGA, sort: UPDATED_TIME_DESC) {
                     lists {
