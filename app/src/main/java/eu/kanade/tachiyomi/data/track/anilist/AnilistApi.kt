@@ -186,7 +186,7 @@ class AnilistApi(val client: OkHttpClient, interceptor: AnilistInterceptor) {
                     lists { name status entries { id status progress score media { id title { userPreferred } coverImage { large } episodes chapters } } }
                   }
                   activityPage: Page {
-                    activities(userId: ${'$'}userId, sort: ID_DESC, perPage: 12) {
+                    activities(userId: ${'$'}userId, sort: ID_DESC, perPage: 50) {
                       ... on ListActivity { id status progress createdAt media { title { userPreferred } coverImage { large } } }
                     }
                   }
