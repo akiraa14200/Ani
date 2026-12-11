@@ -70,6 +70,24 @@ class AnilistCatalogueApi(client: OkHttpClient, private val json: Json) {
         }
     }
 
+    /** Upcoming anime episode schedule from AniList, using Unix seconds for the requested range. */
+    suspend fun getAiringSchedule(from: Long, until: Long): List<AiringEpisode> = withIOContext {
+        val payload = buildJsonObject {
+            put("query", AIRING_SCHEDULE_QUERY)
+            putJsonObject("variables") {
+                put("from", from.toInt())
+                put("until", until.toInt())
+            }
+        }
+        val response = catalogueClient.newCall(
+            POST(API_URL, body = payload.toString().toRequestBody(jsonMime)),
+        ).awaitSuccess().parseAs<AiringScheduleResponse>()
+        response.errors?.takeIf { it.isNotEmpty() }?.let {
+            throw IllegalStateException(it.joinToString { error -> error.message })
+        }
+        response.data?.page?.airingSchedules ?: throw IllegalStateException("AniList returned no airing schedule")
+    }
+
     suspend fun getMediaByIds(type: String, ids: List<Int>): List<CatalogueManga> = withIOContext {
         val safeIds = ids.distinct().take(50)
         if (safeIds.isEmpty()) return@withIOContext emptyList()
@@ -135,6 +153,24 @@ class AnilistCatalogueApi(client: OkHttpClient, private val json: Json) {
                   externalLinks { site url type }
                   trailer { id site }
                   nextAiringEpisode { airingAt episode }
+                }
+              }
+            }
+        """.trimIndent()
+
+        private val AIRING_SCHEDULE_QUERY = """
+            query RykoAiringSchedule($from: Int!, $until: Int!) {
+              Page(page: 1, perPage: 50) {
+                airingSchedules(airingAt_greater: $from, airingAt_lesser: $until, sort: TIME) {
+                  id
+                  airingAt
+                  episode
+                  media {
+                    id
+                    title { userPreferred }
+                    coverImage { large }
+                    format
+                  }
                 }
               }
             }
@@ -221,3 +257,37 @@ data class CatalogueCover(val large: String)
 
 @Serializable
 data class CatalogueDate(val year: Int? = null, val month: Int? = null, val day: Int? = null)
+
+
+@Serializable
+data class AiringEpisode(
+    val id: Long,
+    val airingAt: Long,
+    val episode: Int,
+    val media: AiringMedia,
+)
+
+@Serializable
+data class AiringMedia(
+    val id: Long,
+    val title: AiringTitle,
+    val coverImage: CatalogueCover,
+    val format: String? = null,
+)
+
+@Serializable
+data class AiringTitle(val userPreferred: String)
+
+@Serializable
+private data class AiringScheduleResponse(
+    val data: AiringScheduleData? = null,
+    val errors: List<GraphQlError>? = null,
+)
+
+@Serializable
+private data class AiringScheduleData(
+    @kotlinx.serialization.SerialName("Page") val page: AiringSchedulePage,
+)
+
+@Serializable
+private data class AiringSchedulePage(val airingSchedules: List<AiringEpisode> = emptyList())
