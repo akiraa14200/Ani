@@ -1,0 +1,89 @@
+query GetForumThread($id: Int!) {
+    Thread(id: $id) {
+        id
+        title
+        body(asHtml: true, htmlVersion: 2)
+        bodyRaw: body(asHtml: false)
+        replyCount
+        viewCount
+        likeCount
+        isLiked
+        isSubscribed
+        isLocked
+        isSticky
+        repliedAt
+        createdAt
+        updatedAt
+        siteUrl
+        user {
+            id
+            isBlocked
+            name
+            donatorTier
+            donatorBadge
+            avatar {
+                large
+            }
+        }
+        replyUser {
+            name
+            avatar {
+                large
+            }
+        }
+        categories {
+            id
+            name
+        }
+        mediaCategories {
+            title {
+                romaji
+                english
+                native
+                userPreferred
+            }
+            coverImage {
+              medium
+              large
+              extraLarge
+            }
+        }
+    }
+}
+
+query GetForumComments(
+    $threadId: Int!,
+    $page: Int = 1,
+    $perPage: Int = 25
+) {
+    Page(page: $page, perPage: $perPage) {
+        threadComments(threadId: $threadId, sort: [ID]) {
+            id
+            comment(asHtml: true, htmlVersion: 2)
+            commentRaw: comment(asHtml: false)
+            likeCount
+            isLiked
+            createdAt
+            updatedAt
+            siteUrl
+            childComments
+            user {
+                id
+                isBlocked
+                name
+                donatorTier
+                donatorBadge
+                avatar {
+                    large
+                }
+            }
+        }
+        pageInfo {
+            total
+            perPage
+            currentPage
+            lastPage
+            hasNextPage
+        }
+    }
+}

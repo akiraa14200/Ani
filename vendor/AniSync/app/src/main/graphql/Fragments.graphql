@@ -1,0 +1,85 @@
+"""
+What a title page draws above its tabs beyond a card: the palette colour, the banner or trailer art
+that sets the header's height, the season, start and episode length on its metadata line, and the
+next episode strip. Cards that open a title page ask for it, so the page opens on all of that instead
+of placeholders.
+"""
+fragment MediaHeaderFields on Media {
+  coverImage {
+    color
+  }
+  bannerImage
+  trailer {
+    id
+    site
+    thumbnail
+  }
+  season
+  duration
+  startDate {
+    year
+    month
+    day
+  }
+  nextAiringEpisode {
+    episode
+    timeUntilAiring
+    airingAt
+  }
+}
+
+"""
+Shared media-card selection. Used by every list/grid that renders a media cover
++ title + basic counts (favourites, search results) so the field set stays
+consistent and Apollo's normalized cache entries are complete across queries.
+Superset of what those mappers read; manga simply returns null for the
+anime-only fields (episodes, nextAiringEpisode).
+"""
+fragment MediaCardFields on Media {
+  id
+  type
+  status
+  format
+  episodes
+  chapters
+  volumes
+  # AniList renamed the score to weightedScore. The alias keeps the name every mapper reads.
+  averageScore: weightedScore
+  startDate {
+    year
+    month
+    day
+  }
+  nextAiringEpisode {
+    episode
+    timeUntilAiring
+    airingAt
+  }
+  title {
+    userPreferred
+    romaji
+    english
+    native
+  }
+  coverImage {
+    medium
+    large
+    extraLarge
+  }
+  ...MediaHeaderFields
+}
+
+fragment PersonHeightFields on Height {
+  initial {
+    metric
+    imperial
+  }
+  min {
+    metric
+    imperial
+  }
+  max {
+    metric
+    imperial
+  }
+}

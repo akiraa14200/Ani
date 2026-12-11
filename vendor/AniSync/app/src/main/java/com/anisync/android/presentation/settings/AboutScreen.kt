@@ -1,0 +1,476 @@
+package com.anisync.android.presentation.settings
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColor
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ElevatedButton
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.core.content.getSystemService
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
+import coil3.imageLoader
+import com.anisync.android.BuildConfig
+import com.anisync.android.R
+import com.anisync.android.presentation.util.LocalAppSettings
+import com.anisync.android.presentation.util.rememberAniLinkRouter
+import com.anisync.android.presentation.util.rememberHapticFeedback
+import com.anisync.android.util.AppInfo
+import com.anisync.android.util.launchUrl
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+/**
+ * A configurable shape that mimics Material Design 3 Expressive shapes.
+ * Optimized for smooth animation between standard polygons and starbursts.
+ */
+private class ExpressiveMorphShape(
+    private val vertices: Float,
+    private val roundness: Float,
+) : Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density
+    ): Outline {
+        val path = Path()
+        val centerX = size.width / 2f
+        val centerY = size.height / 2f
+        val maxRadius = minOf(centerX, centerY)
+
+        val points = 200
+        val lowCount = kotlin.math.floor(vertices)
+        val highCount = kotlin.math.ceil(vertices)
+        val fraction = vertices - lowCount
+
+        for (i in 0..points) {
+            val angle = 2 * PI * i / points
+
+            // Wave 1 (Current integer N)
+            val waveLow = cos(lowCount * angle).toFloat()
+            val rLow = 1f - roundness * (1 - waveLow) / 2f
+
+            // Wave 2 (Next integer N)
+            val waveHigh = cos(highCount * angle).toFloat()
+            val rHigh = 1f - roundness * (1 - waveHigh) / 2f
+
+            val normalizedR = rLow + (rHigh - rLow) * fraction
+
+            val x = centerX + (maxRadius * normalizedR) * cos(angle).toFloat()
+            val y = centerY + (maxRadius * normalizedR) * sin(angle).toFloat()
+
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        path.close()
+        return Outline.Generic(path)
+    }
+}
+
+private enum class HeroState { Idle, Pressed, Revealed }
+
+// The thread AniList's own footer links as its community guidelines.
+private const val COMMUNITY_GUIDELINES_URL = "https://anilist.co/forum/thread/14"
+
+@Composable
+private fun AboutHero(
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val haptics = rememberHapticFeedback()
+    var heroState by remember { mutableStateOf(HeroState.Idle) }
+
+    // Preloaded, so the avatar is already in memory when the easter egg flips the logo over
+    val avatar = rememberDeveloperAvatar()
+    LaunchedEffect(avatar) { context.imageLoader.enqueue(avatar) }
+
+    val transition = updateTransition(targetState = heroState, label = "HeroTransition")
+
+    val vertices by transition.animateFloat(
+        label = "vertices",
+        transitionSpec = {
+            spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow)
+        }
+    ) { state ->
+        when (state) {
+            HeroState.Revealed -> 12f
+            HeroState.Pressed -> 6f
+            HeroState.Idle -> 4f
+        }
+    }
+
+    val roundness by transition.animateFloat(
+        label = "roundness",
+        transitionSpec = { spring(stiffness = Spring.StiffnessLow) }
+    ) { state ->
+        if (state == HeroState.Revealed) 0.2f else 0.12f
+    }
+
+    val rotationY by transition.animateFloat(
+        label = "rotationY",
+        transitionSpec = {
+            spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessLow)
+        }
+    ) { state ->
+        if (state == HeroState.Revealed) 180f else 0f
+    }
+
+    // Use animateColor instead of an instant swap for higher polish
+    val containerColor by transition.animateColor(
+        label = "containerColor",
+        transitionSpec = { tween(durationMillis = 400, easing = FastOutSlowInEasing) }
+    ) { state ->
+        if (state == HeroState.Revealed) {
+            MaterialTheme.colorScheme.tertiaryContainer
+        } else {
+            MaterialTheme.colorScheme.primaryContainer
+        }
+    }
+
+    val infiniteTransition = rememberInfiniteTransition(label = "passive")
+    val levitationOffset by infiniteTransition.animateFloat(
+        initialValue = -5f, targetValue = 5f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2500, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ), label = "levitation"
+    )
+    val spinRotation by infiniteTransition.animateFloat(
+        initialValue = 0f, targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(8000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ), label = "spin"
+    )
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(160.dp)
+                .graphicsLayer {
+                    this.rotationY = rotationY
+                    cameraDistance = 12f * density
+                    if (rotationY > 90f) translationY = levitationOffset
+                }
+                .pointerInput(Unit) {
+                    detectTapGestures(
+                        onPress = {
+                            if (heroState != HeroState.Revealed) {
+                                heroState = HeroState.Pressed
+                                tryAwaitRelease()
+                                if (heroState != HeroState.Revealed) {
+                                    heroState = HeroState.Idle
+                                }
+                            } else {
+                                heroState = HeroState.Idle
+                            }
+                        },
+                        onLongPress = {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            heroState = HeroState.Revealed
+                        }
+                    )
+                }
+        ) {
+            // Background Shape
+            // We use graphicsLayer for rotation to bypass recomposition entirely
+            Box(
+                modifier = Modifier
+                    .size(115.dp)
+                    .align(Alignment.Center)
+                    .rotate(if (heroState == HeroState.Revealed) -spinRotation else 0f)
+                    .clip(ExpressiveMorphShape(vertices, roundness))
+                    .background(containerColor)
+            )
+
+            if (rotationY <= 90f) {
+                // Front: App Icon
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.ic_launcher_foreground),
+                        contentDescription = stringResource(R.string.a11y_app_icon),
+                        modifier = Modifier.size(96.dp)
+                    )
+                }
+            } else {
+                // Back: Developer Avatar
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { this.rotationY = 180f },
+                    contentAlignment = Alignment.Center
+                ) {
+                    val imageScale = 1.3f
+                    val yOffset = (-12).dp
+
+                    // Body Layer: Rotates with the shape, image counter-rotates to stay upright
+                    Box(
+                        modifier = Modifier
+                            .size(115.dp)
+                            .rotate(if (heroState == HeroState.Revealed) spinRotation else 0f)
+                            .clip(ExpressiveMorphShape(vertices, roundness))
+                    ) {
+                        AsyncImage(
+                            model = avatar,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .rotate(if (heroState == HeroState.Revealed) -spinRotation else 0f)
+                                .scale(imageScale)
+                                .offset(y = yOffset)
+                        )
+                    }
+
+                    // Head Layer: Pops out of the shape
+                    AsyncImage(
+                        model = avatar,
+                        contentDescription = stringResource(R.string.cd_developer_avatar),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(115.dp)
+                            .scale(imageScale)
+                            .offset(y = yOffset)
+                            .clip(CircleShape)
+                            .drawWithContent {
+                                clipRect(bottom = size.height * 0.45f) {
+                                    this@drawWithContent.drawContent()
+                                }
+                            }
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        AnimatedContent(
+            targetState = heroState == HeroState.Revealed,
+            transitionSpec = {
+                (slideInVertically { height -> height } + fadeIn())
+                    .togetherWith(slideOutVertically { height -> -height } + fadeOut())
+            },
+            label = "TitleSwap"
+        ) { isRevealed ->
+            Text(
+                text = if (isRevealed) "Developed by Mohammed" else stringResource(R.string.app_name),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground,
+                textAlign = TextAlign.Center
+            )
+        }
+
+        // Hidden gesture: tapping the version label 7x unlocks Developer Tools in any build.
+        val context = LocalContext.current
+        val resources = LocalResources.current
+        val appSettings = LocalAppSettings.current
+        val devToolsUnlocked by appSettings.devToolsUnlocked
+            .collectAsStateWithLifecycle(initialValue = false)
+        var versionTapCount by remember { mutableIntStateOf(0) }
+        val unlockTaps = 7
+        Text(
+            text = stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.clickable {
+                if (devToolsUnlocked) {
+                    Toast.makeText(
+                        context,
+                        R.string.dev_tools_already_unlocked,
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                    return@clickable
+                }
+                versionTapCount++
+                val remaining = unlockTaps - versionTapCount
+                when {
+                    remaining <= 0 -> {
+                        appSettings.unlockDevTools()
+                        Toast.makeText(
+                            context,
+                            R.string.dev_tools_unlocked,
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                    remaining <= 3 -> Toast.makeText(
+                        context,
+                        resources.getString(R.string.dev_tools_taps_remaining, remaining),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            }
+        )
+    }
+}
+
+@Composable
+fun AboutScreen(
+    onBackClick: () -> Unit,
+    onNavigateToOpenSourceLicenses: () -> Unit,
+    onNavigateToAcknowledgments: () -> Unit,
+    onNavigateToLinks: () -> Unit,
+    onNavigateToSupport: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val linkRouter = rememberAniLinkRouter()
+
+    SettingsScreenScaffold(
+        title = stringResource(R.string.settings_about),
+        onBackClick = onBackClick,
+        modifier = modifier
+    ) {
+        AboutHero(modifier = Modifier.padding(top = 40.dp, bottom = 16.dp))
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        SettingsGroup {
+            SettingsItem(
+                title = stringResource(R.string.settings_open_source_licenses),
+                onClick = onNavigateToOpenSourceLicenses
+            )
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        SettingsGroup {
+            SettingsItem(
+                title = stringResource(R.string.settings_acknowledgments),
+                subtitle = stringResource(R.string.settings_acknowledgments_desc),
+                onClick = onNavigateToAcknowledgments
+            )
+            SettingsDivider()
+            SettingsItem(
+                title = stringResource(R.string.settings_anilist_api),
+                subtitle = stringResource(R.string.settings_anilist_api_desc),
+                onClick = { context.launchUrl("https://anilist.co") }
+            )
+            SettingsDivider()
+            SettingsItem(
+                title = stringResource(R.string.about_community_guidelines),
+                subtitle = stringResource(R.string.about_community_guidelines_desc),
+                onClick = { linkRouter.navigate(COMMUNITY_GUIDELINES_URL) }
+            )
+            SettingsDivider()
+            SettingsItem(
+                title = stringResource(R.string.settings_links),
+                subtitle = stringResource(R.string.settings_links_desc),
+                onClick = onNavigateToLinks
+            )
+            SettingsDivider()
+            SettingsItem(
+                title = stringResource(R.string.about_improve_translations),
+                subtitle = stringResource(R.string.about_improve_translations_desc, stringResource(R.string.app_name)),
+                onClick = { context.launchUrl("https://hosted.weblate.org/engage/anisync/") }
+            )
+            SettingsDivider()
+            SettingsItem(
+                title = stringResource(R.string.settings_sponsors),
+                subtitle = stringResource(R.string.settings_sponsors_desc),
+                onClick = onNavigateToSupport
+            )
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        SettingsGroup {
+            SettingsItem(
+                title = stringResource(R.string.settings_copy_app_info),
+                subtitle = stringResource(R.string.settings_copy_app_info_desc),
+                onClick = {
+                    context.copyAppInfo()
+                }
+            )
+        }
+    }
+
+}
+
+private fun Context.copyAppInfo() {
+    val clipboard = getSystemService<ClipboardManager>() ?: return
+    clipboard.setPrimaryClip(ClipData.newPlainText("AniSync app info", AppInfo.formatted()))
+}

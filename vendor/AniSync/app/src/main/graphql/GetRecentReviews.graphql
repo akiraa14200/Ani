@@ -1,0 +1,49 @@
+query GetRecentReviews(
+  $mediaType: MediaType,
+  $mediaId: Int,
+  $userId: Int,
+  $sort: [ReviewSort] = [ID_DESC],
+  $page: Int = 1
+) {
+  Page(page: $page, perPage: 20) {
+    pageInfo {
+      hasNextPage
+      total
+    }
+    reviews(mediaType: $mediaType, mediaId: $mediaId, userId: $userId, sort: $sort) {
+      id
+      summary
+      body(asHtml: true, htmlVersion: 2)
+      rating
+      ratingAmount
+      userRating
+      score
+      createdAt
+      updatedAt
+      media {
+        id
+        title {
+          userPreferred
+          romaji
+          english
+          native
+        }
+        coverImage {
+          medium
+          large
+          extraLarge
+          color
+        }
+        type
+        bannerImage
+      }
+      user {
+        id
+        name
+        avatar {
+          large
+        }
+      }
+    }
+  }
+}

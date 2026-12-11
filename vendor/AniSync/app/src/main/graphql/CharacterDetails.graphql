@@ -1,0 +1,77 @@
+query GetCharacterDetails($id: Int!, $page: Int = 1) {
+    Character(id: $id) {
+        id
+        name {
+            full
+            native
+            userPreferred
+            alternative
+            alternativeSpoiler
+        }
+        image {
+            large
+        }
+        description(asHtml: true, htmlVersion: 2)
+        gender
+        age
+        dateOfBirth {
+            year
+            month
+            day
+        }
+        bloodType
+        height {
+            ...PersonHeightFields
+        }
+        favourites
+        isFavourite
+        media(page: $page, perPage: 25, sort: [POPULARITY_DESC]) {
+            pageInfo {
+                hasNextPage
+                total
+            }
+            edges {
+                characterRole
+                node {
+                    id
+                    title {
+                        userPreferred
+                        romaji
+                        english
+                        native
+                    }
+                    coverImage {
+                      medium
+                      large
+                      extraLarge
+                    }
+                    bannerImage
+                    format
+                    ...MediaHeaderFields
+                    type
+                    startDate {
+                        year
+                    }
+                    popularity
+                    averageScore: weightedScore
+                    favourites
+                    mediaListEntry {
+                        id
+                    }
+                }
+                voiceActors(sort: [RELEVANCE, ID]) {
+                    id
+                    name {
+                        full
+                        native
+                        userPreferred
+                    }
+                    image {
+                        medium
+                    }
+                    languageV2
+                }
+            }
+        }
+    }
+}

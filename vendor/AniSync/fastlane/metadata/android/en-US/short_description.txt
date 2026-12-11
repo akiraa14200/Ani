@@ -1,0 +1,1 @@
+Native AniList client for anime and manga tracking with widgets
