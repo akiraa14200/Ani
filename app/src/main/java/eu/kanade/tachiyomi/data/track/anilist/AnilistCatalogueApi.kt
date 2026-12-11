@@ -6,7 +6,10 @@ import eu.kanade.tachiyomi.network.interceptor.rateLimit
 import eu.kanade.tachiyomi.network.jsonMime
 import eu.kanade.tachiyomi.network.parseAs
 import eu.kanade.tachiyomi.util.system.withIOContext
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
@@ -20,8 +23,14 @@ import okhttp3.RequestBody.Companion.toRequestBody
 /** Public AniList GraphQL catalogue access; browsing works before account linking. */
 class AnilistCatalogueApi(client: OkHttpClient, private val json: Json) {
     private val catalogueClient = client.newBuilder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(20, TimeUnit.SECONDS)
+        .callTimeout(25, TimeUnit.SECONDS)
         .rateLimit(permits = 85, period = 1, unit = TimeUnit.MINUTES)
         .build()
+
+    private val cache = ConcurrentHashMap<String, CachedDiscover>()
+    private val locks = ConcurrentHashMap<String, Mutex>()
 
     suspend fun getMangaPage(page: Int, search: String? = null): CataloguePage = withIOContext {
         val payload = buildJsonObject {
@@ -31,21 +40,61 @@ class AnilistCatalogueApi(client: OkHttpClient, private val json: Json) {
                 put("search", search?.takeIf { it.isNotBlank() }?.let(::JsonPrimitive) ?: JsonNull)
             }
         }
-
-        catalogueClient.newCall(
-            POST(API_URL, body = payload.toString().toRequestBody(jsonMime)),
-        ).awaitSuccess().parseAs<CatalogueResponse>()
+        catalogueClient.newCall(POST(API_URL, body = payload.toString().toRequestBody(jsonMime)))
+            .awaitSuccess().parseAs<CatalogueResponse>()
             .data.page.let { CataloguePage(it.media, it.pageInfo.hasNextPage) }
     }
 
+    /** Three Home sections use independent cache keys and a 30-minute memory TTL. */
+    suspend fun discover(type: String, sort: String, forceRefresh: Boolean = false): List<CatalogueManga> = withIOContext {
+        val mediaType = if (type.equals("ANIME", true)) "ANIME" else "MANGA"
+        val key = "$mediaType:$sort"
+        val lock = locks.getOrPut(key) { Mutex() }
+        lock.withLock {
+            val cached = cache[key]
+            if (!forceRefresh && cached != null && System.currentTimeMillis() - cached.savedAt < CACHE_TTL) {
+                return@withLock cached.media
+            }
+            val payload = buildJsonObject {
+                put("query", DISCOVER_QUERY)
+                putJsonObject("variables") {
+                    put("type", mediaType)
+                    put("sort", kotlinx.serialization.json.buildJsonArray { add(JsonPrimitive(sort)) })
+                    put("page", 1)
+                }
+            }
+            val response = catalogueClient.newCall(
+                POST(API_URL, body = payload.toString().toRequestBody(jsonMime)),
+            ).awaitSuccess().parseAs<CatalogueResponse>()
+            response.data.page.media.also { cache[key] = CachedDiscover(System.currentTimeMillis(), it) }
+        }
+    }
+
+    suspend fun getMediaByIds(type: String, ids: List<Int>): List<CatalogueManga> = withIOContext {
+        val safeIds = ids.distinct().take(50)
+        if (safeIds.isEmpty()) return@withIOContext emptyList()
+        val payload = buildJsonObject {
+            put("query", BY_IDS_QUERY)
+            putJsonObject("variables") {
+                put("type", if (type.equals("ANIME", true)) "ANIME" else "MANGA")
+                put("ids", kotlinx.serialization.json.buildJsonArray { safeIds.forEach { add(JsonPrimitive(it)) } })
+            }
+        }
+        catalogueClient.newCall(POST(API_URL, body = payload.toString().toRequestBody(jsonMime)))
+            .awaitSuccess().parseAs<MediaListResponse>().data.media
+    }
+
+    private data class CachedDiscover(val savedAt: Long, val media: List<CatalogueManga>)
+
     companion object {
         private const val API_URL = "https://graphql.anilist.co/"
+        private const val CACHE_TTL = 30 * 60 * 1000L
 
         private val CATALOGUE_QUERY = """
-            query RykoMangaCatalogue(${'$'}page: Int!, ${'$'}search: String) {
-              Page(page: ${'$'}page, perPage: 30) {
+            query RykoMangaCatalogue($page: Int!, $search: String) {
+              Page(page: $page, perPage: 30) {
                 pageInfo { hasNextPage }
-                media(type: MANGA, search: ${'$'}search, sort: [POPULARITY_DESC], format_not_in: [NOVEL]) {
+                media(type: MANGA, search: $search, sort: [POPULARITY_DESC], format_not_in: [NOVEL]) {
                   id
                   title { userPreferred romaji english native }
                   coverImage { large }
@@ -60,6 +109,47 @@ class AnilistCatalogueApi(client: OkHttpClient, private val json: Json) {
               }
             }
         """.trimIndent()
+
+        private val DISCOVER_QUERY = """
+            query RykoHomeDiscover($type: MediaType!, $sort: [MediaSort], $page: Int!) {
+              Page(page: $page, perPage: 18) {
+                pageInfo { hasNextPage }
+                media(type: $type, sort: $sort, isAdult: false) {
+                  id
+                  idMal
+                  type
+                  title { userPreferred romaji english native }
+                  coverImage { large extraLarge }
+                  bannerImage
+                  description(asHtml: false)
+                  format
+                  status
+                  averageScore
+                  episodes
+                  chapters
+                  genres
+                  startDate { year }
+                  synonyms
+                  externalLinks { site url type }
+                  trailer { id site }
+                  nextAiringEpisode { airingAt episode }
+                }
+              }
+            }
+        """.trimIndent()
+
+        private val BY_IDS_QUERY = """
+            query RykoHomeBanners($type: MediaType!, $ids: [Int]) {
+              Page(perPage: 50) {
+                media(type: $type, id_in: $ids, isAdult: false) {
+                  id
+                  title { userPreferred romaji english native }
+                  coverImage { large }
+                  bannerImage
+                }
+              }
+            }
+        """.trimIndent()
     }
 }
 
@@ -69,24 +159,37 @@ data class CataloguePage(val media: List<CatalogueManga>, val hasNextPage: Boole
 private data class CatalogueResponse(val data: CatalogueData)
 
 @Serializable
+private data class MediaListResponse(val data: MediaListData)
+
+@Serializable
+private data class MediaListData(
+    @kotlinx.serialization.SerialName("Page") val page: MediaListPage,
+)
+
+@Serializable
+private data class MediaListPage(val media: List<CatalogueManga>)
+
+@Serializable
 private data class CatalogueData(
     @kotlinx.serialization.SerialName("Page") val page: CataloguePageData,
 )
 
 @Serializable
-private data class CataloguePageData(val pageInfo: CataloguePageInfo, val media: List<CatalogueManga>)
+private data class CataloguePageData(val pageInfo: CataloguePageInfo? = null, val media: List<CatalogueManga>)
 
 @Serializable
-private data class CataloguePageInfo(val hasNextPage: Boolean)
+private data class CataloguePageInfo(val hasNextPage: Boolean = false)
 
 @Serializable
 data class CatalogueManga(
     val id: Long,
     val title: CatalogueTitle,
     val coverImage: CatalogueCover,
+    val bannerImage: String? = null,
     val format: String? = null,
     val status: String? = null,
     val chapters: Int? = null,
+    val episodes: Int? = null,
     val description: String? = null,
     val averageScore: Int? = null,
     val popularity: Int? = null,
