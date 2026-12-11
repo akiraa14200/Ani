@@ -4,11 +4,13 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -83,12 +85,13 @@ private fun ProfilePage(result: JsonObject, onSettings: () -> Unit, onRefresh: (
     val stats = viewer?.obj("statistics")
     val anime = stats?.obj("anime")
     val manga = stats?.obj("manga")
+    val uriHandler = LocalUriHandler.current
     var section by remember { mutableStateOf("Overview") }
     var gear by remember { mutableStateOf(false) }
     val rotation by animateFloatAsState(if (gear) 90f else 0f, tween(320), label = "settings-gear")
     LaunchedEffect(gear) { if (gear) { delay(340); gear = false } }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item {
             Box(Modifier.fillMaxWidth().height(190.dp)) {
                 if (!banner.isNullOrBlank()) AsyncImage(banner, "AniList banner", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -102,7 +105,7 @@ private fun ProfilePage(result: JsonObject, onSettings: () -> Unit, onRefresh: (
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween) {
                 AsyncImage(avatar, "AniList avatar", Modifier.size(104.dp).clip(RoundedCornerShape(26.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentScale = ContentScale.Crop)
-                OutlinedButton(onClick = { /* Profile URL is opened by the AniList profile card action below. */ }) { Text("AniList account") }
+                OutlinedButton(onClick = { uriHandler.openUri(siteUrl) }) { Text("Open AniList ↗") }
             }
         }
         item {
