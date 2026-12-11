@@ -1,244 +1,108 @@
 package ryko.presentation.home
 
-import android.content.Intent
-import android.net.Uri
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import eu.kanade.tachiyomi.data.track.anilist.AnilistCatalogueApi
 import eu.kanade.tachiyomi.data.track.anilist.CatalogueManga
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.ui.base.controller.BaseComposeController
 import eu.kanade.tachiyomi.ui.manga.MangaDetailsController
+import eu.kanade.tachiyomi.ui.source.BrowseController
 import eu.kanade.tachiyomi.util.view.withFadeTransaction
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import ryko.presentation.manga.components.MangaCover
 
+private enum class HomeMode { Anime, Manga }
+
 class HomeController : BaseComposeController() {
 
     private val catalogueApi by lazy {
-        AnilistCatalogueApi(
-            Injekt.get<NetworkHelper>().client,
-            Injekt.get<Json>(),
-        )
+        AnilistCatalogueApi(Injekt.get<NetworkHelper>().client, Injekt.get<Json>())
+    }
+    private val carouselRepository by lazy {
+        GoogleSheetCarouselRepository(Injekt.get<NetworkHelper>().client, catalogueApi)
     }
 
     @Composable
     override fun ScreenContent() {
-        val context = LocalContext.current
-        val scope = rememberCoroutineScope()
-        val manga = remember { mutableStateListOf<CatalogueManga>() }
-        var selectedManga by remember { mutableStateOf<CatalogueManga?>(null) }
-        var searchText by remember { mutableStateOf("") }
-        var activeSearch by remember { mutableStateOf<String?>(null) }
-        var page by remember { mutableStateOf(1) }
-        var hasNextPage by remember { mutableStateOf(true) }
-        var isLoading by remember { mutableStateOf(false) }
-        var error by remember { mutableStateOf<String?>(null) }
-        var selectedTab by remember { mutableStateOf(0) }
-        var synopsisExpanded by remember { mutableStateOf(false) }
+        var mode by rememberSaveable { mutableStateOf(HomeMode.Anime) }
+        val animeState = rememberLazyListState()
+        val mangaState = rememberLazyListState()
+        var selectedMedia by remember { mutableStateOf<CatalogueManga?>(null) }
+        var selectedMediaType by remember { mutableStateOf("ANIME") }
         var showReadPicker by remember { mutableStateOf(false) }
 
-        suspend fun loadPage(reset: Boolean) {
-            if (isLoading) return
-            isLoading = true
-            error = null
-            if (reset) {
-                page = 1
-                hasNextPage = true
-            }
-            try {
-                val result = catalogueApi.getMangaPage(page, activeSearch)
-                if (reset) manga.clear()
-                manga.addAll(result.media.filterNot { item -> manga.any { it.id == item.id } })
-                hasNextPage = result.hasNextPage
-                page += 1
-            } catch (e: Exception) {
-                error = e.message ?: "Could not load AniList catalogue."
-            } finally {
-                isLoading = false
-            }
-        }
-
-        LaunchedEffect(Unit) {
-            loadPage(reset = true)
-        }
-
-        val selected = selectedManga
+        val selected = selectedMedia
         if (selected != null) {
-            Column(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp),
-            ) {
-                TextButton(
-                    onClick = {
-                        selectedManga = null
-                        selectedTab = 0
-                        synopsisExpanded = false
-                    },
-                    modifier = Modifier.padding(top = 4.dp),
-                ) {
-                    Text("‹  Back to catalogue")
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    MangaCover(
-                        data = selected.coverImage.large,
-                        modifier = Modifier.weight(0.38f),
-                        ratio = 2f / 3f,
-                        contentDescription = selected.title.userPreferred,
-                    )
-                    Column(modifier = Modifier.weight(0.62f)) {
-                        Text(
-                            text = selected.title.userPreferred,
-                            style = MaterialTheme.typography.headlineSmall,
-                            maxLines = 4,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = "MANGA  •  ${selected.startDate?.year ?: "Unknown year"}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = "★  ${selected.averageScore?.let { "%.1f".format(it / 10f) } ?: "N/A"}   •   ${selected.popularity?.let { "Popularity $it" } ?: "AniList"}",
-                            style = MaterialTheme.typography.titleSmall,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = listOfNotNull(selected.format?.replace('_', ' '), selected.status?.replace('_', ' '), selected.chapters?.let { "$it chapters" }).joinToString(" • "),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                Spacer(Modifier.height(16.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    Button(
-                        onClick = { showReadPicker = true },
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text("Read")
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://anilist.co/manga/${selected.id}")))
-                        },
-                    ) {
-                        Text("AniList")
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                TabRow(selectedTabIndex = selectedTab) {
-                    listOf("Overview", "Cast", "Stats", "Social").forEachIndexed { index, label ->
-                        Tab(
-                            selected = selectedTab == index,
-                            onClick = { selectedTab = index },
-                            text = { Text(label) },
-                        )
-                    }
-                }
-                Spacer(Modifier.height(14.dp))
-                when (selectedTab) {
-                    0 -> {
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                            shape = RoundedCornerShape(18.dp),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Column(modifier = Modifier.padding(18.dp)) {
-                                Text("SYNOPSIS", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                                Spacer(Modifier.height(12.dp))
-                                Text(
-                                    text = selected.description?.replace(Regex("<[^>]*>"), "") ?: "No synopsis available.",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    maxLines = if (synopsisExpanded) Int.MAX_VALUE else 6,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                TextButton(onClick = { synopsisExpanded = !synopsisExpanded }) {
-                                    Text(if (synopsisExpanded) "Read less" else "Read more")
-                                }
-                            }
-                        }
-                        Spacer(Modifier.height(18.dp))
-                        Text("Information", style = MaterialTheme.typography.titleLarge)
-                        Spacer(Modifier.height(10.dp))
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                InfoLine("Format", selected.format?.replace('_', ' ') ?: "Unknown")
-                                InfoLine("Status", selected.status?.replace('_', ' ') ?: "Unknown")
-                                InfoLine("Chapters", selected.chapters?.toString() ?: "Unknown")
-                                InfoLine("Popularity", selected.popularity?.toString() ?: "Unknown")
-                                InfoLine("Start date", listOfNotNull(selected.startDate?.year, selected.startDate?.month, selected.startDate?.day).joinToString("-").ifBlank { "Unknown" })
-                                InfoLine("AniList ID", selected.id.toString())
-                            }
-                        }
-                    }
-                    1 -> Text("Character and staff information is not included in the public catalogue response yet.")
-                    2 -> Text("AniList score: ${selected.averageScore?.let { "%.1f / 10".format(it / 10f) } ?: "Not rated"}\nPopularity: ${selected.popularity ?: "Unknown"}")
-                    else -> Text("Social and community features will appear here when connected to an AniList account.")
-                }
-            }
-            if (showReadPicker) {
+            CatalogueDetail(
+                media = selected,
+                type = selectedMediaType,
+                onBack = { selectedMedia = null },
+                onRead = { showReadPicker = true },
+            )
+            if (showReadPicker && selectedMediaType == "MANGA") {
                 ExtensionReadPicker(
                     title = selected.title.userPreferred,
-                    alternativeTitles = listOfNotNull(
-                        selected.title.english,
-                        selected.title.romaji,
-                        selected.title.native,
-                    ),
+                    alternativeTitles = listOfNotNull(selected.title.english, selected.title.romaji, selected.title.native),
                     onDismiss = { showReadPicker = false },
                     onMangaSelected = { sourceManga ->
                         showReadPicker = false
                         router.pushController(
-                            MangaDetailsController(
-                                sourceManga,
-                                fromCatalogue = true,
-                                chapterListOnly = true,
-                            ).withFadeTransaction(),
+                            MangaDetailsController(sourceManga, fromCatalogue = true, chapterListOnly = true)
+                                .withFadeTransaction(),
                         )
                     },
                 )
@@ -246,101 +110,324 @@ class HomeController : BaseComposeController() {
             return
         }
 
-        Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-        ) {
-            Text(
-                text = "Discover manga",
-                style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.padding(top = 20.dp, bottom = 4.dp),
-            )
-            Text(
-                text = "Explore the AniList manga catalogue",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(16.dp))
+        Column(Modifier.fillMaxSize()) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth().height(60.dp).padding(start = 18.dp, end = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                OutlinedTextField(
-                    value = searchText,
-                    onValueChange = { searchText = it },
-                    modifier = Modifier.weight(1f),
-                    singleLine = true,
-                    label = { Text("Search manga") },
-                )
-                Button(
-                    onClick = {
-                        activeSearch = searchText.trim().ifBlank { null }
-                        scope.launch { loadPage(reset = true) }
-                    },
-                    modifier = Modifier.padding(top = 8.dp),
-                ) {
-                    Text("Search")
+                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text("RYKO", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
+                    Text("Anime & Manga", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                IconButton(onClick = { router.pushController(BrowseController().withFadeTransaction()) }) {
+                    Text("⌕", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
                 }
             }
 
-            when {
-                error != null && manga.isEmpty() -> {
-                    Text(error.orEmpty(), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
-                    Button(onClick = { scope.launch { loadPage(reset = true) } }) { Text("Retry") }
-                }
-                manga.isEmpty() && isLoading -> {
-                    CircularProgressIndicator(modifier = Modifier.padding(24.dp))
-                }
-                else -> {
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(2),
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
-                        contentPadding = PaddingValues(top = 16.dp, bottom = 24.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        items(manga, key = { it.id }) { item ->
-                            Card(
-                                onClick = { selectedManga = item },
-                                shape = RoundedCornerShape(16.dp),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                            ) {
-                                Column(modifier = Modifier.padding(8.dp)) {
-                                    MangaCover(
-                                        data = item.coverImage.large,
-                                        modifier = Modifier.fillMaxWidth(),
-                                        ratio = 2f / 3f,
-                                        contentDescription = item.title.userPreferred,
-                                    )
-                                    Spacer(Modifier.height(8.dp))
-                                    Text(
-                                        text = item.title.userPreferred,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        maxLines = 2,
-                                        minLines = 2,
-                                    )
-                                    Text(
-                                        text = listOfNotNull(item.format?.replace('_', ' '), item.averageScore?.let { "${it}%" }).joinToString(" • "),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
-                        }
-                        if (hasNextPage) {
-                            item(span = { GridItemSpan(maxLineSpan) }) {
-                                Button(
-                                    onClick = { scope.launch { loadPage(reset = false) } },
-                                    enabled = !isLoading,
-                                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                                ) {
-                                    if (isLoading) CircularProgressIndicator()
-                                    else Text("Load more")
-                                }
-                            }
-                        }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    HomeMode.entries.forEachIndexed { index, item ->
+                        SegmentedButton(
+                            selected = mode == item,
+                            onClick = { mode = item },
+                            shape = SegmentedButtonDefaults.itemShape(index = index, count = HomeMode.entries.size),
+                            label = { Text(item.name) },
+                        )
                     }
-                    if (error != null) {
-                        Text(error.orEmpty(), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(8.dp))
+                }
+            }
+
+            when (mode) {
+                HomeMode.Anime -> AniListHomeFeed(
+                    type = "ANIME",
+                    listState = animeState,
+                    catalogueApi = catalogueApi,
+                    carouselRepository = carouselRepository,
+                    onSearch = { router.pushController(BrowseController().withFadeTransaction()) },
+                    onBrowse = { router.pushController(BrowseController().withFadeTransaction()) },
+                    onMediaClick = { media -> selectedMedia = media; selectedMediaType = "ANIME" },
+                )
+                HomeMode.Manga -> AniListHomeFeed(
+                    type = "MANGA",
+                    listState = mangaState,
+                    catalogueApi = catalogueApi,
+                    carouselRepository = carouselRepository,
+                    onSearch = { router.pushController(BrowseController().withFadeTransaction()) },
+                    onBrowse = { router.pushController(BrowseController().withFadeTransaction()) },
+                    onMediaClick = { media -> selectedMedia = media; selectedMediaType = "MANGA" },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AniListHomeFeed(
+    type: String,
+    listState: LazyListState,
+    catalogueApi: AnilistCatalogueApi,
+    carouselRepository: GoogleSheetCarouselRepository,
+    onSearch: () -> Unit,
+    onBrowse: () -> Unit,
+    onMediaClick: (CatalogueManga) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var trending by remember(type) { mutableStateOf<List<CatalogueManga>>(emptyList()) }
+    var popular by remember(type) { mutableStateOf<List<CatalogueManga>>(emptyList()) }
+    var updated by remember(type) { mutableStateOf<List<CatalogueManga>>(emptyList()) }
+    var slides by remember(type) { mutableStateOf<List<CarouselMedia>>(emptyList()) }
+    var loading by remember(type) { mutableStateOf(true) }
+    var refreshing by remember(type) { mutableStateOf(false) }
+    var error by remember(type) { mutableStateOf<String?>(null) }
+    var carouselLoading by remember(type) { mutableStateOf(true) }
+    var refreshToken by remember(type) { mutableStateOf(0) }
+
+    suspend fun load(force: Boolean) {
+        val initial = trending.isEmpty() && popular.isEmpty() && updated.isEmpty()
+        if (initial) loading = true else refreshing = true
+        error = null
+        val failures = mutableListOf<String>()
+        runCatching { catalogueApi.discover(type, "TRENDING_DESC", force) }
+            .onSuccess { trending = it }
+            .onFailure { failures += "Trending: ${it.message ?: "unavailable"}" }
+        runCatching { catalogueApi.discover(type, "POPULARITY_DESC", force) }
+            .onSuccess { popular = it }
+            .onFailure { failures += "Popular: ${it.message ?: "unavailable"}" }
+        runCatching { catalogueApi.discover(type, "UPDATED_AT_DESC", force) }
+            .onSuccess { updated = it }
+            .onFailure { failures += "Recently updated: ${it.message ?: "unavailable"}" }
+        error = failures.takeIf { it.size == 3 }?.joinToString("\n")
+        loading = false
+        refreshing = false
+    }
+
+    LaunchedEffect(type, refreshToken) {
+        load(force = refreshToken > 0)
+    }
+    LaunchedEffect(type, refreshToken) {
+        carouselLoading = true
+        slides = runCatching { carouselRepository.load(type, forceRefresh = refreshToken > 0) }.getOrDefault(emptyList())
+        carouselLoading = false
+    }
+
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(top = 16.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp),
+    ) {
+        item(key = "discover-header-$type") {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column {
+                    Text("Discover", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text(if (type == "ANIME") "Explore anime on AniList" else "Explore manga on AniList", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (refreshing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    IconButton(onClick = { refreshToken++ }) {
+                        Text("↻", style = MaterialTheme.typography.titleLarge)
+                    }
+                }
+            }
+        }
+
+        item(key = "hero-$type") {
+            HomeHeroCarousel(
+                slides = slides,
+                loading = carouselLoading,
+                onSlideClick = { id ->
+                    (trending + popular + updated).firstOrNull { it.id == id.toLong() }?.let(onMediaClick)
+                        ?: run {
+                            scope.launch {
+                                runCatching { catalogueApi.getMediaByIds(type, listOf(id)) }
+                                    .getOrNull()?.firstOrNull()?.let(onMediaClick)
+                            }
+                        }
+                },
+                onExplore = onBrowse,
+            )
+        }
+
+        if (loading && trending.isEmpty() && popular.isEmpty() && updated.isEmpty()) {
+            item(key = "loading-$type") {
+                Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            }
+        }
+
+        if (error != null && trending.isEmpty() && popular.isEmpty() && updated.isEmpty()) {
+            item(key = "error-$type") {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Catalogue unavailable", style = MaterialTheme.typography.titleMedium)
+                    Text(error.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    Button(onClick = { refreshToken++ }) { Text("Try again") }
+                }
+            }
+        }
+
+        if (trending.isNotEmpty()) {
+            item(key = "trending-$type") {
+                HomePosterSection("Trending", trending, onBrowse) { onMediaClick(it) }
+            }
+        }
+        if (popular.isNotEmpty()) {
+            item(key = "popular-$type") {
+                HomePosterSection("Popular", popular, onBrowse) { onMediaClick(it) }
+            }
+        }
+        if (updated.isNotEmpty()) {
+            item(key = "updated-$type") {
+                HomePosterSection("Recently Updated", updated, onBrowse) { onMediaClick(it) }
+            }
+        }
+        if (!loading && trending.isEmpty() && popular.isEmpty() && updated.isEmpty() && error == null) {
+            item(key = "empty-$type") {
+                Text("No catalogue titles are available right now.", modifier = Modifier.padding(horizontal = 18.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeHeroCarousel(
+    slides: List<CarouselMedia>,
+    loading: Boolean,
+    onSlideClick: (Int) -> Unit,
+    onExplore: () -> Unit,
+) {
+    if (slides.isEmpty()) {
+        Card(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).height(218.dp),
+            shape = RoundedCornerShape(28.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        ) {
+            Column(
+                Modifier.fillMaxSize().padding(22.dp),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(if (loading) "LOADING DISCOVER" else "RYKO DISCOVERY", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(8.dp))
+                Text("Discover your next favourite", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+                Spacer(Modifier.height(6.dp))
+                Text("Explore trending titles from AniList.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(12.dp))
+                Button(onClick = onExplore) { Text("Explore now") }
+            }
+        }
+        return
+    }
+
+    val pagerState = androidx.compose.foundation.pager.rememberPagerState(pageCount = { slides.size })
+    LaunchedEffect(pagerState, slides.size) {
+        if (slides.size > 1) {
+            while (true) {
+                delay(3_000)
+                if (!pagerState.isScrollInProgress) {
+                    pagerState.animateScrollToPage((pagerState.currentPage + 1) % slides.size)
+                }
+            }
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        androidx.compose.foundation.pager.HorizontalPager(
+            state = pagerState,
+            contentPadding = PaddingValues(horizontal = 18.dp),
+            pageSpacing = 12.dp,
+            modifier = Modifier.fillMaxWidth(),
+        ) { page ->
+            val item = slides[page]
+            var bannerFailed by remember(item.id) { mutableStateOf(false) }
+            Card(
+                onClick = { onSlideClick(item.id) },
+                modifier = Modifier.fillMaxWidth().height(218.dp),
+                shape = RoundedCornerShape(28.dp),
+            ) {
+                Box(Modifier.fillMaxSize()) {
+                    val image = if (bannerFailed && item.fallbackBannerUrl.isNotBlank()) item.fallbackBannerUrl else item.bannerUrl
+                    AsyncImage(
+                        model = image,
+                        contentDescription = item.title,
+                        modifier = Modifier.fillMaxSize(),
+                        onError = { if (!bannerFailed && item.fallbackBannerUrl.isNotBlank()) bannerFailed = true },
+                    )
+                    Box(
+                        Modifier.fillMaxSize().background(
+                            Brush.verticalGradient(listOf(Color.Transparent, Color(0x55000000), Color(0x99000000))),
+                        ),
+                    )
+                    Text(
+                        item.title,
+                        modifier = Modifier.align(Alignment.BottomStart).padding(20.dp),
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = Color.White,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            slides.forEachIndexed { index, _ ->
+                Box(
+                    Modifier.padding(horizontal = 3.dp).size(if (index == pagerState.currentPage) 8.dp else 6.dp)
+                        .clip(CircleShape)
+                        .background(if (index == pagerState.currentPage) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomePosterSection(
+    title: String,
+    media: List<CatalogueManga>,
+    onViewAll: () -> Unit,
+    onMediaClick: (CatalogueManga) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            TextButton(onClick = onViewAll) { Text("View all") }
+        }
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 18.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(media, key = { it.id }) { item ->
+                Card(
+                    onClick = { onMediaClick(item) },
+                    modifier = Modifier.width(122.dp),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        MangaCover(
+                            data = item.coverImage.large,
+                            modifier = Modifier.fillMaxWidth(),
+                            ratio = 2f / 3f,
+                            contentDescription = item.title.userPreferred,
+                            shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 0.dp, bottomEnd = 0.dp),
+                        )
+                        Text(
+                            item.title.userPreferred,
+                            modifier = Modifier.padding(horizontal = 9.dp).padding(bottom = 9.dp),
+                            style = MaterialTheme.typography.titleSmall,
+                            maxLines = 2,
+                            minLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }
@@ -349,12 +436,40 @@ class HomeController : BaseComposeController() {
 }
 
 @Composable
-private fun InfoLine(label: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.bodyMedium)
+private fun CatalogueDetail(
+    media: CatalogueManga,
+    type: String,
+    onBack: () -> Unit,
+    onRead: () -> Unit,
+) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
+        TextButton(onClick = onBack, modifier = Modifier.padding(top = 4.dp)) { Text("‹  Back to Discover") }
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            MangaCover(media.coverImage.large, Modifier.weight(0.38f), ratio = 2f / 3f, contentDescription = media.title.userPreferred)
+            Column(Modifier.weight(0.62f)) {
+                Text(media.title.userPreferred, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(6.dp))
+                Text("$type  •  ${media.startDate?.year ?: "Unknown year"}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(8.dp))
+                Text("★  ${media.averageScore?.let { "%.1f".format(it / 10f) } ?: "N/A"}", style = MaterialTheme.typography.titleSmall)
+                Text(listOfNotNull(media.format?.replace('_', ' '), media.status?.replace('_', ' '), (if (type == "ANIME") media.episodes else media.chapters)?.let { if (type == "ANIME") "$it episodes" else "$it chapters" }).joinToString(" • "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        if (type == "MANGA") {
+            Button(onClick = onRead, modifier = Modifier.fillMaxWidth()) { Text("Read") }
+        }
+        Spacer(Modifier.height(16.dp))
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        ) {
+            Column(Modifier.padding(18.dp)) {
+                Text("SYNOPSIS", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.height(10.dp))
+                Text(media.description?.replace(Regex("<[^>]*>"), "") ?: "No synopsis available.", style = MaterialTheme.typography.bodyLarge)
+            }
+        }
     }
 }
