@@ -184,10 +184,10 @@ class AnilistApi(val client: OkHttpClient, interceptor: AnilistInterceptor) {
                       manga { count chaptersRead volumesRead meanScore }
                     }
                   }
-                  anime: MediaListCollection(userId: ${'$'}userId, type: ANIME, sort: UPDATED_TIME_DESC) {
+                  anime: MediaListCollection(userId: ${'$'}userId, type: ANIME) {
                     lists { name status entries { id status progress score media { id title { userPreferred } coverImage { large } episodes chapters } } }
                   }
-                  manga: MediaListCollection(userId: ${'$'}userId, type: MANGA, sort: UPDATED_TIME_DESC) {
+                  manga: MediaListCollection(userId: ${'$'}userId, type: MANGA) {
                     lists { name status entries { id status progress score media { id title { userPreferred } coverImage { large } episodes chapters } } }
                   }
                   activityPage: Page(perPage: 50) {
