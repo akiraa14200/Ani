@@ -174,6 +174,11 @@ class AnilistApi(val client: OkHttpClient, interceptor: AnilistInterceptor) {
                     siteUrl
                     createdAt
                     avatar { large }
+                    favourites {
+                      anime { nodes { title { userPreferred } coverImage { large } } }
+                      manga { nodes { title { userPreferred } coverImage { large } } }
+                      characters { nodes { name { full } image { large } } }
+                    }
                     statistics {
                       anime { count episodesWatched minutesWatched meanScore }
                       manga { count chaptersRead volumesRead meanScore }
