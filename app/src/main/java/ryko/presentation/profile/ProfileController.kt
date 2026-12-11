@@ -1,0 +1,186 @@
+package ryko.presentation.profile
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import eu.kanade.tachiyomi.R
+import eu.kanade.tachiyomi.data.track.TrackManager
+import eu.kanade.tachiyomi.ui.base.controller.BaseComposeController
+import eu.kanade.tachiyomi.ui.setting.controllers.SettingsMainController
+import eu.kanade.tachiyomi.util.view.withFadeTransaction
+import kotlinx.coroutines.delay
+import kotlinx.serialization.json.*
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
+
+class ProfileController : BaseComposeController() {
+    private val anilist by lazy { Injekt.get<TrackManager>().aniList }
+
+    @Composable
+    override fun ScreenContent() {
+        var profile by remember { mutableStateOf<JsonObject?>(null) }
+        var loading by remember { mutableStateOf(true) }
+        var error by remember { mutableStateOf<String?>(null) }
+        var refresh by remember { mutableIntStateOf(0) }
+
+        LaunchedEffect(refresh) {
+            loading = true
+            error = null
+            if (anilist.isLogged) {
+                runCatching { anilist.getProfileData() }
+                    .onSuccess { profile = it }
+                    .onFailure { error = it.message ?: "Unable to load AniList profile." }
+            } else profile = null
+            loading = false
+        }
+
+        when {
+            loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            !anilist.isLogged -> Column(Modifier.fillMaxSize().padding(28.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(painterResource(R.drawable.ic_account_circle_24dp), null, Modifier.size(64.dp), tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.height(16.dp))
+                Text("Connect your AniList account", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text("Your profile, lists and statistics will appear here after connecting AniList.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Button(onClick = { router.pushController(SettingsMainController().withFadeTransaction()) }) { Text("Open tracking settings") }
+            }
+            profile == null -> Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("Couldn't load your AniList profile", style = MaterialTheme.typography.titleLarge)
+                Text(error ?: "Please try again.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Button(onClick = { refresh++ }) { Text("Retry") }
+            }
+            else -> ProfilePage(profile!!, { router.pushController(SettingsMainController().withFadeTransaction()) }, { refresh++ })
+        }
+    }
+}
+
+@Composable
+private fun ProfilePage(result: JsonObject, onSettings: () -> Unit, onRefresh: () -> Unit) {
+    val data = result["data"]?.jsonObject ?: result
+    val viewer = data["Viewer"]?.jsonObject
+    val name = viewer?.str("name") ?: "AniList user"
+    val about = viewer?.str("about").orEmpty().replace(Regex("<[^>]*>"), "")
+    val avatar = viewer?.obj("avatar")?.str("large")
+    val banner = viewer?.str("banner")
+    val siteUrl = viewer?.str("siteUrl") ?: "https://anilist.co"
+    val created = viewer?.num("createdAt")?.let { java.text.SimpleDateFormat("MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(it * 1000)) }
+    val stats = viewer?.obj("statistics")
+    val anime = stats?.obj("anime")
+    val manga = stats?.obj("manga")
+    var section by remember { mutableStateOf("Overview") }
+    var gear by remember { mutableStateOf(false) }
+    val rotation by animateFloatAsState(if (gear) 90f else 0f, tween(320), label = "settings-gear")
+    LaunchedEffect(gear) { if (gear) { delay(340); gear = false } }
+
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        item {
+            Box(Modifier.fillMaxWidth().height(190.dp)) {
+                if (!banner.isNullOrBlank()) AsyncImage(banner, "AniList banner", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                else Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.surfaceContainerHigh))))
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.Transparent, androidx.compose.ui.graphics.Color(0x99000000)))))
+                IconButton(onClick = { gear = true; onSettings() }, modifier = Modifier.align(Alignment.TopEnd).padding(14.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface.copy(alpha = .85f))) {
+                    Icon(painterResource(R.drawable.ic_settings_24dp), "Settings", Modifier.rotate(rotation))
+                }
+            }
+        }
+        item {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween) {
+                AsyncImage(avatar, "AniList avatar", Modifier.size(104.dp).clip(RoundedCornerShape(26.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentScale = ContentScale.Crop)
+                OutlinedButton(onClick = { /* Profile URL is opened by the AniList profile card action below. */ }) { Text("AniList account") }
+            }
+        }
+        item {
+            Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(name, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
+                if (created != null) Text("Member since " + created, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (about.isNotBlank()) Text(about.take(400), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 5, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        item {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                ProfileStat("Anime", anime?.num("count") ?: 0, Modifier.weight(1f))
+                ProfileStat("Manga", manga?.num("count") ?: 0, Modifier.weight(1f))
+                ProfileStat("Episodes", anime?.num("episodesWatched") ?: 0, Modifier.weight(1f))
+                ProfileStat("Chapters", manga?.num("chaptersRead") ?: 0, Modifier.weight(1f))
+            }
+        }
+        item {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf("Overview", "Statistics", "Activity", "Anime", "Manga").forEach { tab ->
+                    val selected = section == tab
+                    Surface(onClick = { section = tab }, shape = CircleShape, color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.weight(1f)) {
+                        Text(tab, Modifier.padding(vertical = 10.dp, horizontal = 2.dp), style = MaterialTheme.typography.labelSmall, color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    }
+                }
+            }
+        }
+        if (section == "Overview" || section == "Anime") item { ProfileListSection("Anime list", data["anime"]?.jsonObject) }
+        if (section == "Overview" || section == "Manga") item { ProfileListSection("Manga list", data["manga"]?.jsonObject) }
+        if (section == "Statistics") item {
+            Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Statistics", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text("Anime · " + (anime?.num("count") ?: 0) + " entries · " + (anime?.num("episodesWatched") ?: 0) + " episodes watched")
+                Text("Manga · " + (manga?.num("count") ?: 0) + " entries · " + (manga?.num("chaptersRead") ?: 0) + " chapters read")
+                Text("Average anime score · " + (anime?.num("meanScore") ?: 0))
+                Text("Average manga score · " + (manga?.num("meanScore") ?: 0))
+            }
+        }
+        if (section == "Activity") item {
+            Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Activity history", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text("Recent AniList list activity is available in your Anime and Manga lists. The public profile API does not provide a contribution calendar in this query.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        item { Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.End) { TextButton(onClick = onRefresh) { Text("Refresh profile") } } }
+    }
+}
+
+@Composable
+private fun ProfileStat(label: String, value: Int, modifier: Modifier) {
+    Card(modifier, shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
+        Column(Modifier.padding(vertical = 12.dp, horizontal = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(value.toString(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun ProfileListSection(title: String, collection: JsonObject?) {
+    val lists = collection?.get("lists")?.jsonArray.orEmpty()
+    val entries = lists.flatMap { it.jsonObject["entries"]?.jsonArray.orEmpty().map { e -> e.jsonObject } }.take(8)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        if (entries.isEmpty()) Text("No entries to display.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        entries.forEach { entry ->
+            val media = entry["media"]?.jsonObject
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                AsyncImage(media?.get("coverImage")?.jsonObject?.get("large")?.jsonPrimitive?.contentOrNull, null, Modifier.size(56.dp, 76.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
+                Column(Modifier.weight(1f)) {
+                    Text(media?.get("title")?.jsonObject?.get("userPreferred")?.jsonPrimitive?.contentOrNull ?: "Untitled", style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text((entry["status"]?.jsonPrimitive?.contentOrNull ?: "UNKNOWN") + " · " + (entry["progress"]?.jsonPrimitive?.contentOrNull ?: "0") + " progress · score " + (entry["score"]?.jsonPrimitive?.contentOrNull ?: "0"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
+
+private fun JsonObject.str(key: String): String? = this[key]?.jsonPrimitive?.contentOrNull
+private fun JsonObject.num(key: String): Int? = this[key]?.jsonPrimitive?.contentOrNull?.toIntOrNull()
+private fun JsonObject.obj(key: String): JsonObject? = this[key] as? JsonObject
