@@ -167,7 +167,12 @@ class AnilistApi(val client: OkHttpClient, interceptor: AnilistInterceptor) {
             val query = """
                 query RykoProfile(${'$'}userId: Int!) {
                   Viewer {
-                    id name about banner siteUrl createdAt
+                    id
+                    name
+                    about
+                    banner
+                    siteUrl
+                    createdAt
                     avatar { large }
                     favourites {
                       anime { nodes { title { userPreferred } coverImage { large } } }
@@ -186,8 +191,14 @@ class AnilistApi(val client: OkHttpClient, interceptor: AnilistInterceptor) {
                     lists { name status entries { id status progress score media { id title { userPreferred } coverImage { large } episodes chapters } } }
                   }
                   activityPage: Page(perPage: 50) {
-                    activities(userId: ${' {
-                      ... on ListActivity { id status progress createdAt media { title { userPreferred } coverImage { large } } }
+                    activities(userId: ${'$'}userId, sort: ID_DESC) {
+                      ... on ListActivity {
+                        id
+                        status
+                        progress
+                        createdAt
+                        media { title { userPreferred } coverImage { large } }
+                      }
                     }
                   }
                 }
