@@ -57,12 +57,8 @@ class ProfileController : BaseComposeController() {
 
         when {
             loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            !anilist.isLogged -> Column(Modifier.fillMaxSize().padding(28.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(painterResource(R.drawable.ic_account_circle_24dp), null, Modifier.size(64.dp), tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.height(16.dp))
-                Text("Connect your AniList account", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text("Your profile, lists and statistics will appear here after connecting AniList.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Button(onClick = { router.pushController(SettingsMainController().withFadeTransaction()) }) { Text("Open tracking settings") }
+            !anilist.isLogged -> GuestProfilePage {
+                router.pushController(SettingsMainController().withFadeTransaction())
             }
             profile == null -> Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("Couldn't load your AniList profile", style = MaterialTheme.typography.titleLarge)
@@ -70,6 +66,134 @@ class ProfileController : BaseComposeController() {
                 Button(onClick = { refresh++ }) { Text("Retry") }
             }
             else -> ProfilePage(profile!!, { router.pushController(SettingsMainController().withFadeTransaction()) }, { refresh++ })
+        }
+    }
+}
+
+@Composable
+private fun GuestProfilePage(onConnect: () -> Unit) {
+    var section by remember { mutableStateOf("Overview") }
+    LazyColumn(
+        Modifier.fillMaxSize().statusBarsPadding(),
+        contentPadding = PaddingValues(bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        item {
+            Box(Modifier.fillMaxWidth().height(190.dp)) {
+                Box(
+                    Modifier.fillMaxSize().background(
+                        Brush.linearGradient(
+                            listOf(
+                                MaterialTheme.colorScheme.primaryContainer,
+                                MaterialTheme.colorScheme.tertiaryContainer,
+                                MaterialTheme.colorScheme.surfaceContainerHigh,
+                            ),
+                        ),
+                    ),
+                )
+                IconButton(
+                    onClick = onConnect,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(14.dp)
+                        .clip(CircleShape).background(MaterialTheme.colorScheme.surface.copy(alpha = .85f)),
+                ) {
+                    Icon(painterResource(R.drawable.ic_settings_24dp), "Tracking settings")
+                }
+            }
+        }
+        item {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Box(
+                    Modifier.size(104.dp).clip(RoundedCornerShape(26.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_account_circle_24dp),
+                        contentDescription = "Profile",
+                        modifier = Modifier.size(68.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                OutlinedButton(onClick = onConnect) { Text("Connect AniList") }
+            }
+        }
+        item {
+            Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("Your Profile", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
+                Text(
+                    "Connect AniList whenever you're ready to show your account details and sync your reading progress.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        item {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                listOf("Anime", "Manga", "Episodes", "Chapters").forEach { label ->
+                    Card(
+                        Modifier.weight(1f),
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                    ) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(vertical = 12.dp, horizontal = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text("—", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf("Overview", "Statistics", "Activity", "Anime", "Manga").forEach { tab ->
+                    val selected = section == tab
+                    Surface(
+                        onClick = { section = tab },
+                        shape = CircleShape,
+                        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(
+                            tab,
+                            Modifier.padding(vertical = 10.dp, horizontal = 2.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+        item {
+            Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        when (section) {
+                            "Statistics" -> "Your statistics will appear here"
+                            "Activity" -> "Your activity will appear here"
+                            "Anime" -> "Your anime list will appear here"
+                            "Manga" -> "Your manga list will appear here"
+                            else -> "Make this profile yours"
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        "The profile screen is available without AniList. Connect an account only if you want AniList profile data and tracking sync.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Button(onClick = onConnect) { Text("Connect AniList") }
+                }
+            }
         }
     }
 }
