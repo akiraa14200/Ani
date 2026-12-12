@@ -1,0 +1,76 @@
+package ryko.presentation.settings.screen
+
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import dev.icerock.moko.resources.StringResource
+import dev.icerock.moko.resources.compose.stringResource
+import eu.kanade.tachiyomi.data.preference.PreferencesHelper
+import uy.kohesive.injekt.injectLazy
+import ryko.i18n.MR
+import ryko.presentation.component.preference.Preference
+import ryko.presentation.settings.ComposableSettings
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
+
+object SettingsAppearanceScreen : ComposableSettings() {
+
+    private fun readResolve(): Any = SettingsAppearanceScreen
+
+    @Composable
+    override fun getTitleRes(): StringResource = MR.strings.appearance
+
+    @Composable
+    override fun getPreferences(): List<Preference> {
+        val preferences: PreferencesHelper by injectLazy()
+
+        return persistentListOf(
+            Preference.PreferenceGroup(
+                title = "Theme",
+                preferenceItems = persistentListOf(
+                    Preference.PreferenceItem.ListPreference(
+                        pref = preferences.nightMode(),
+                        title = "App theme",
+                        entries = persistentMapOf(
+                            AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM to "Follow system",
+                            AppCompatDelegate.MODE_NIGHT_NO to "Light",
+                            AppCompatDelegate.MODE_NIGHT_YES to "Dark",
+                        ),
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        pref = preferences.themeDarkAmoled(),
+                        title = "AMOLED black",
+                        subtitle = "Use black surfaces in dark mode",
+                        enabled = preferences.nightMode().get() != AppCompatDelegate.MODE_NIGHT_NO,
+                    ),
+                ),
+            ),
+            Preference.PreferenceGroup(
+                title = "Layout",
+                preferenceItems = persistentListOf(
+                    Preference.PreferenceItem.SwitchPreference(
+                        pref = preferences.useLargeToolbar(),
+                        title = "Expanded toolbar",
+                        subtitle = "Show a larger toolbar on supported screens",
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        pref = preferences.hideBottomNavOnScroll(),
+                        title = "Hide bottom navigation on scroll",
+                        subtitle = "Give content more vertical space while scrolling",
+                    ),
+                ),
+            ),
+            Preference.PreferenceGroup(
+                title = "Details",
+                preferenceItems = persistentListOf(
+                    Preference.PreferenceItem.SwitchPreference(
+                        pref = preferences.themeMangaDetails(),
+                        title = "Use cover-based detail colours",
+                        subtitle = "Tint detail page actions using the cover artwork",
+                    ),
+                ),
+            ),
+        )
+    }
+}
