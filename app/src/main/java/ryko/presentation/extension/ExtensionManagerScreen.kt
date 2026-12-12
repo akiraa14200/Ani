@@ -53,6 +53,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
 import androidx.compose.ui.Modifier
@@ -260,7 +261,7 @@ class ExtensionManagerScreen : Screen() {
                                 },
                                 onDetails = {
                                     if (extension is Extension.Installed) {
-                                        router.pushController(ExtensionDetailsController(extension.pkgName).withFadeTransaction())
+                                        router.pushController(eu.kanade.tachiyomi.ui.extension.details.ExtensionDetailsController(extension.pkgName).withFadeTransaction())
                                     }
                                 },
                                 onTrust = { pendingTrust = extension as? Extension.Untrusted },
@@ -342,7 +343,7 @@ private fun ExtensionCard(
                             AsyncImage(
                                 model = iconModel,
                                 contentDescription = "${extension.name} icon",
-                                modifier = Modifier.size(40.dp),
+                                modifier = Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)),
                                 contentScale = ContentScale.Fit,
                             )
                         } else {
