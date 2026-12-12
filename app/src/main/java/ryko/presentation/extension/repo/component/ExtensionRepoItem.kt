@@ -91,6 +91,7 @@ fun ExtensionRepoItem(
             )
         }
     }
+    }
 }
 
 @Composable
