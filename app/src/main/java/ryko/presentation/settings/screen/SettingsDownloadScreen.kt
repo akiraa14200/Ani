@@ -7,9 +7,12 @@ import androidx.compose.ui.platform.LocalContext
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.tachiyomi.data.database.models.Category
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
-import eu.kanade.tachiyomi.domain.download.DownloadPreferences
-import eu.kanade.tachiyomi.domain.category.interactor.GetCategories
-import eu.kanade.tachiyomi.core.storage.preference.collectAsState
+import ryko.domain.download.DownloadPreferences
+import ryko.domain.category.interactor.GetCategories
+import ryko.domain.base.BasePreferences
+import ryko.domain.base.BasePreferences
+import ryko.domain.download.DownloadPreferences
+import ryko.core.storage.preference.collectAsState
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentMap
 import ryko.i18n.MR
@@ -57,90 +60,34 @@ object SettingsDownloadScreen : ComposableSettings() {
             Preference.PreferenceGroup(
                 title = "Download behavior",
                 preferenceItems = persistentListOf(
-                    Preference.PreferenceItem.SwitchPreference(
-                        pref = preferences.downloadOnlyOverWifi(),
-                        title = "Only download over Wi-Fi",
-                        subtitle = "Prevent chapter downloads on mobile data",
-                    ),
-                    Preference.PreferenceItem.SwitchPreference(
-                        pref = preferences.saveChaptersAsCBZ(),
-                        title = "Save as CBZ archive",
-                        subtitle = "Store downloaded chapters as a single archive",
-                    ),
-                    Preference.PreferenceItem.SwitchPreference(
-                        pref = preferences.splitTallImages(),
-                        title = "Split tall images",
-                        subtitle = "Improve reader performance with long images",
-                    ),
-                    Preference.PreferenceItem.SwitchPreference(
-                        pref = downloadPreferences.downloadWithId(),
-                        title = "Auto-append ID · Beta",
-                        subtitle = "Avoid conflicts when downloaded chapters have identical names",
-                    ),
+                    Preference.PreferenceItem.SwitchPreference(pref = preferences.downloadOnlyOverWifi(), title = "Only download over Wi-Fi", subtitle = "Prevent chapter downloads on mobile data"),
+                    Preference.PreferenceItem.SwitchPreference(pref = preferences.saveChaptersAsCBZ(), title = "Save as CBZ archive", subtitle = "Store downloaded chapters as a single archive"),
+                    Preference.PreferenceItem.SwitchPreference(pref = preferences.splitTallImages(), title = "Split tall images", subtitle = "Improve reader performance with long images"),
+                    Preference.PreferenceItem.SwitchPreference(pref = downloadPreferences.downloadWithId(), title = "Auto-append ID · Beta", subtitle = "Avoid conflicts when downloaded chapters have identical names"),
                 ),
             ),
             Preference.PreferenceGroup(
                 title = "Remove after read",
                 preferenceItems = persistentListOf(
-                    Preference.PreferenceItem.SwitchPreference(
-                        pref = preferences.removeAfterMarkedAsRead(),
-                        title = "Remove when marked as read",
-                    ),
-                    Preference.PreferenceItem.ListPreference(
-                        pref = preferences.removeAfterReadSlots(),
-                        title = "Remove after read",
-                        subtitle = "Keep: %s",
-                        entries = removeRules,
-                    ),
-                    Preference.PreferenceItem.MultiSelectListPreference(
-                        pref = preferences.removeExcludeCategories(),
-                        title = "Excluded categories",
-                        subtitle = "Categories protected from automatic removal",
-                        entries = categoryEntries,
-                        enabled = removeSlots != -1,
-                    ),
-                    Preference.PreferenceItem.SwitchPreference(
-                        pref = preferences.removeBookmarkedChapters(),
-                        title = "Allow deleting bookmarked chapters",
-                    ),
+                    Preference.PreferenceItem.SwitchPreference(pref = preferences.removeAfterMarkedAsRead(), title = "Remove when marked as read"),
+                    Preference.PreferenceItem.ListPreference(pref = preferences.removeAfterReadSlots(), title = "Remove after read", subtitle = "Keep: %s", entries = removeRules),
+                    Preference.PreferenceItem.MultiSelectListPreference(pref = preferences.removeExcludeCategories(), title = "Excluded categories", subtitle = "Categories protected from automatic removal", entries = categoryEntries, enabled = removeSlots != -1),
+                    Preference.PreferenceItem.SwitchPreference(pref = preferences.removeBookmarkedChapters(), title = "Allow deleting bookmarked chapters"),
                 ),
             ),
             Preference.PreferenceGroup(
                 title = "Download new chapters",
                 preferenceItems = persistentListOf(
-                    Preference.PreferenceItem.SwitchPreference(
-                        pref = preferences.downloadNewChapters(),
-                        title = "Download new chapters",
-                        subtitle = "Automatically download chapters when sources update",
-                    ),
-                    Preference.PreferenceItem.MultiSelectListPreference(
-                        pref = preferences.downloadNewChaptersInCategories(),
-                        title = "Included categories",
-                        subtitle = "Choose which categories receive automatic downloads",
-                        entries = categoryEntries,
-                        enabled = downloadNew,
-                    ),
-                    Preference.PreferenceItem.MultiSelectListPreference(
-                        pref = preferences.excludeCategoriesInDownloadNew(),
-                        title = "Excluded categories",
-                        subtitle = "Categories that should never be downloaded automatically",
-                        entries = categoryEntries,
-                        enabled = downloadNew,
-                    ),
+                    Preference.PreferenceItem.SwitchPreference(pref = preferences.downloadNewChapters(), title = "Download new chapters", subtitle = "Automatically download chapters when sources update"),
+                    Preference.PreferenceItem.MultiSelectListPreference(pref = preferences.downloadNewChaptersInCategories(), title = "Included categories", subtitle = "Choose which categories receive automatic downloads", entries = categoryEntries, enabled = downloadNew),
+                    Preference.PreferenceItem.MultiSelectListPreference(pref = preferences.excludeCategoriesInDownloadNew(), title = "Excluded categories", subtitle = "Categories that should never be downloaded automatically", entries = categoryEntries, enabled = downloadNew),
                 ),
             ),
             Preference.PreferenceGroup(
                 title = "Download ahead",
                 preferenceItems = persistentListOf(
-                    Preference.PreferenceItem.ListPreference(
-                        pref = preferences.autoDownloadWhileReading(),
-                        title = "Auto download while reading",
-                        subtitle = "Download: %s",
-                        entries = aheadRules,
-                    ),
-                    Preference.PreferenceItem.InfoPreference(
-                        title = context.getString(MR.strings.download_ahead_info),
-                    ),
+                    Preference.PreferenceItem.ListPreference(pref = preferences.autoDownloadWhileReading(), title = "Auto download while reading", subtitle = "Download: %s", entries = aheadRules),
+                    Preference.PreferenceItem.InfoPreference(title = context.getString(MR.strings.download_ahead_info)),
                 ),
             ),
             Preference.PreferenceGroup(
