@@ -63,7 +63,7 @@ fun ExtensionRepoItem(
             tint = MaterialTheme.colorScheme.onBackground,
         )
         Column(
-            modifier = modifier.weight(1.0f),
+            modifier = Modifier.weight(1.0f),
         ) {
             Text(
                 modifier = Modifier
