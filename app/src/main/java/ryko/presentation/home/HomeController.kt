@@ -735,9 +735,10 @@ private fun HomePosterSection(
             items(media, key = { it.id }) { item ->
                 Card(
                     onClick = { onMediaClick(item) },
-                    modifier = Modifier.width(122.dp),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    modifier = Modifier.width(132.dp),
+                    shape = RoundedCornerShape(20.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         MangaCover(
@@ -750,7 +751,9 @@ private fun HomePosterSection(
                         Text(
                             item.title.userPreferred,
                             modifier = Modifier.padding(horizontal = 9.dp).padding(bottom = 9.dp),
-                            style = MaterialTheme.typography.titleSmall,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 2,
                             minLines = 2,
                             overflow = TextOverflow.Ellipsis,
