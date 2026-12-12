@@ -4,15 +4,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEachIndexed
@@ -47,7 +51,6 @@ fun SettingsScaffold(
 ) {
     val onBackPress = LocalBackPress.currentOrThrow
     val alertDialog = LocalDialogHostState.currentOrThrow
-
     RykoScaffold(
         onNavigationIconClicked = onBackPress,
         title = title,
@@ -59,7 +62,6 @@ fun SettingsScaffold(
         searchResult = searchResult,
     ) { innerPadding ->
         content(innerPadding)
-
         alertDialog.value?.invoke()
     }
 }
@@ -76,7 +78,6 @@ fun SettingsScaffold(
     val preferences: PreferencesHelper by injectLazy()
     val useLargeAppBar by preferences.useLargeToolbar().collectAsState()
     val listState = rememberLazyListState()
-
     SettingsScaffold(
         title = title,
         appBarType = appBarType ?: if (useLargeAppBar) AppBarType.LARGE else AppBarType.SMALL,
@@ -111,33 +112,51 @@ fun PreferenceScreen(
             ComposableSettings.highlightKey = null
         }
     }
-
     LazyColumn(
         modifier = modifier.drawVerticalScrollbar(listState),
-        contentPadding = contentPadding,
-        state = listState
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            top = contentPadding.calculateTopPadding() + 12.dp,
+            end = 16.dp,
+            bottom = contentPadding.calculateBottomPadding() + 28.dp,
+        ),
+        state = listState,
     ) {
-        items.fastForEachIndexed { i, preference ->
+        items.fastForEachIndexed { index, preference ->
             when (preference) {
                 is Preference.PreferenceGroup -> {
                     if (!preference.enabled) return@fastForEachIndexed
-
                     item {
-                        Column {
-                            PreferenceGroupHeader(title = preference.title)
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.extraLarge,
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                        ) {
+                            Column {
+                                PreferenceGroupHeader(title = preference.title)
+                                preference.preferenceItems.forEachIndexed { rowIndex, item ->
+                                    PreferenceItem(item = item, highlightKey = highlightKey)
+                                    if (rowIndex != preference.preferenceItems.lastIndex) {
+                                        HorizontalDivider(
+                                            modifier = Modifier.padding(start = 64.dp, end = 16.dp),
+                                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.32f),
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
-                    items(preference.preferenceItems) { item ->
-                        PreferenceItem(item = item, highlightKey = highlightKey)
-                    }
-                    item {
-                        if (i < items.lastIndex) {
-                            Gap(padding = 12.dp)
-                        }
-                    }
+                    item { if (index < items.lastIndex) Gap(padding = 18.dp) }
                 }
                 is Preference.PreferenceItem<*> -> item {
-                    PreferenceItem(item = preference, highlightKey = highlightKey)
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.extraLarge,
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    ) {
+                        PreferenceItem(item = preference, highlightKey = highlightKey)
+                    }
                 }
             }
         }
@@ -148,9 +167,9 @@ private fun List<Preference>.findHighlightedIndex(highlightKey: String): Int {
     return flatMap {
         if (it is Preference.PreferenceGroup) {
             buildList<String?> {
-                add(null) // Header
+                add(null)
                 addAll(it.preferenceItems.map { groupItem -> groupItem.title })
-                add(null) // Spacer
+                add(null)
             }
         } else {
             listOf(it.title)
