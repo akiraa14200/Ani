@@ -2,7 +2,16 @@ package ryko.presentation.settings.screen
 
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.icerock.moko.resources.StringResource
 import dev.icerock.moko.resources.compose.stringResource
@@ -56,6 +65,16 @@ object SettingsAppearanceScreen : ComposableSettings() {
                             "CYAN" to "Cyan",
                         ),
                     ),
+                    Preference.PreferenceItem.ListPreference(
+                        pref = preferences.rykoContrast(),
+                        title = "Contrast",
+                        subtitle = "Adjust text and outline contrast",
+                        entries = persistentMapOf(
+                            "STANDARD" to "Standard",
+                            "MEDIUM" to "Medium",
+                            "HIGH" to "High",
+                        ),
+                    ),
                     Preference.PreferenceItem.SwitchPreference(
                         pref = preferences.rykoDynamicColors(),
                         title = "Dynamic Android colours",
@@ -67,6 +86,43 @@ object SettingsAppearanceScreen : ComposableSettings() {
                         subtitle = "Use black surfaces in dark mode",
                         enabled = preferences.nightMode().get() != AppCompatDelegate.MODE_NIGHT_NO,
                     ),
+                ),
+            ),
+            Preference.PreferenceGroup(
+                title = "Live preview",
+                preferenceItems = persistentListOf(
+                    Preference.PreferenceItem.CustomPreference(
+                        title = "Theme preview",
+                    ) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Text("Ryko appearance", style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    "Preview your selected palette, surfaces and typography.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Button(onClick = {}) {
+                                        Text("Primary")
+                                    }
+                                    Text(
+                                        "Expressive theme",
+                                        modifier = Modifier.alignByBaseline(),
+                                        style = MaterialTheme.typography.labelLarge,
+                                    )
+                                }
+                            }
+                        }
+                    },
                 ),
             ),
             Preference.PreferenceGroup(
