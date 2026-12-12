@@ -65,6 +65,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -885,7 +886,7 @@ private fun CatalogueDetail(
 
         item(key = "detail-heading-${media.id}") {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 0.dp),
+                modifier = Modifier.fillMaxWidth().offset(y = (-44).dp).padding(horizontal = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
