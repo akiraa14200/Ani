@@ -1,11 +1,13 @@
 package ryko.presentation.component.preference.widget
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -14,26 +16,24 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckBox
 import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
 import androidx.compose.material.icons.rounded.DisabledByDefault
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import eu.kanade.tachiyomi.R
 import ryko.i18n.MR
-import ryko.util.lang.getString
 import dev.icerock.moko.resources.compose.stringResource
-import android.R as AR
 
 private enum class State {
     CHECKED, INVERSED, UNCHECKED
@@ -51,96 +51,90 @@ fun <T> TriStateListDialog(
     onValueChanged: (newIncluded: List<T>, newExcluded: List<T>) -> Unit,
 ) {
     val selected = remember {
-        items
-            .map {
-                when (it) {
-                    in initialChecked -> State.CHECKED
-                    in initialInversed -> State.INVERSED
-                    else -> State.UNCHECKED
-                }
+        items.map {
+            when (it) {
+                in initialChecked -> State.CHECKED
+                in initialInversed -> State.INVERSED
+                else -> State.UNCHECKED
             }
-            .toMutableStateList()
+        }.toMutableStateList()
     }
-    AlertDialog(
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
         onDismissRequest = onDismissRequest,
-        title = { Text(text = title) },
-        text = {
-            Column {
-                if (message != null) {
-                    Text(
-                        text = message,
-                        modifier = Modifier.padding(bottom = 8.dp),
-                    )
-                }
-
-                Box {
-                    val listState = rememberLazyListState()
-                    LazyColumn(state = listState) {
-                        itemsIndexed(items = items) { index, item ->
-                            val state = selected[index]
-                            Row(
-                                modifier = Modifier
-                                    .clip(MaterialTheme.shapes.small)
-                                    .clickable {
-                                        selected[index] = when (state) {
-                                            State.UNCHECKED -> State.CHECKED
-                                            State.CHECKED -> State.INVERSED
-                                            State.INVERSED -> State.UNCHECKED
-                                        }
+        sheetState = sheetState,
+        shape = MaterialTheme.shapes.extraLarge,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+            if (message != null) {
+                Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text(
+                "Tap a category to cycle: included, excluded, or unrestricted.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Box {
+                val listState = rememberLazyListState()
+                LazyColumn(state = listState, modifier = Modifier.heightIn(max = 420.dp)) {
+                    itemsIndexed(items = items) { index, item ->
+                        val state = selected[index]
+                        Row(
+                            modifier = Modifier
+                                .clip(MaterialTheme.shapes.large)
+                                .clickable {
+                                    selected[index] = when (state) {
+                                        State.UNCHECKED -> State.CHECKED
+                                        State.CHECKED -> State.INVERSED
+                                        State.INVERSED -> State.UNCHECKED
                                     }
-                                    .defaultMinSize(minHeight = 48.dp)
-                                    .fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(
-                                    modifier = Modifier.padding(end = 20.dp),
-                                    imageVector = when (state) {
-                                        State.UNCHECKED -> Icons.Rounded.CheckBoxOutlineBlank
-                                        State.CHECKED -> Icons.Rounded.CheckBox
-                                        State.INVERSED -> Icons.Rounded.DisabledByDefault
-                                    },
-                                    tint = if (state == State.UNCHECKED) {
-                                        LocalContentColor.current
-                                    } else {
-                                        MaterialTheme.colorScheme.primary
-                                    },
-                                    contentDescription = stringResource(
-                                        when (state) {
-                                            State.UNCHECKED -> MR.strings.not_selected
-                                            State.CHECKED -> MR.strings.selected
-                                            State.INVERSED -> MR.strings.disabled
-                                        },
-                                    ),
-                                )
-                                Text(text = itemLabel(item))
-                            }
+                                }
+                                .defaultMinSize(minHeight = 56.dp)
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                modifier = Modifier.padding(end = 16.dp),
+                                imageVector = when (state) {
+                                    State.UNCHECKED -> Icons.Rounded.CheckBoxOutlineBlank
+                                    State.CHECKED -> Icons.Rounded.CheckBox
+                                    State.INVERSED -> Icons.Rounded.DisabledByDefault
+                                },
+                                tint = if (state == State.UNCHECKED) LocalContentColor.current else MaterialTheme.colorScheme.primary,
+                                contentDescription = when (state) {
+                                    State.UNCHECKED -> stringResource(MR.strings.not_selected)
+                                    State.CHECKED -> stringResource(MR.strings.selected)
+                                    State.INVERSED -> stringResource(MR.strings.disabled)
+                                },
+                            )
+                            Text(itemLabel(item), style = MaterialTheme.typography.bodyLarge)
                         }
                     }
-
-                    if (listState.canScrollBackward) HorizontalDivider(modifier = Modifier.align(Alignment.TopCenter))
-                    if (listState.canScrollForward) HorizontalDivider(modifier = Modifier.align(Alignment.BottomCenter))
                 }
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismissRequest) {
-                Text(text = stringResource(AR.string.cancel))
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    val included = items.mapIndexedNotNull { index, category ->
-                        if (selected[index] == State.CHECKED) category else null
-                    }
-                    val excluded = items.mapIndexedNotNull { index, category ->
-                        if (selected[index] == State.INVERSED) category else null
-                    }
-                    onValueChanged(included, excluded)
-                },
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp),
+                horizontalArrangement = Arrangement.End,
             ) {
-                Text(text = stringResource(AR.string.ok))
+                TextButton(onClick = onDismissRequest) { Text("Cancel") }
+                FilledTonalButton(
+                    onClick = {
+                        val included = items.mapIndexedNotNull { index, item ->
+                            if (selected[index] == State.CHECKED) item else null
+                        }
+                        val excluded = items.mapIndexedNotNull { index, item ->
+                            if (selected[index] == State.INVERSED) item else null
+                        }
+                        onValueChanged(included, excluded)
+                    },
+                ) { Text("Apply") }
             }
-        },
-    )
+        }
+    }
 }
