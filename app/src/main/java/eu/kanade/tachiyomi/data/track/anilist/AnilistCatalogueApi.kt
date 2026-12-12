@@ -369,7 +369,7 @@ private data class CharacterResponse(
 )
 
 @Serializable
-private data class CharacterData(val media: CharacterMedia? = null)
+private data class CharacterData(@kotlinx.serialization.SerialName("Media") val media: CharacterMedia? = null)
 
 @Serializable
 private data class CharacterMedia(val characters: CharacterConnection? = null)
