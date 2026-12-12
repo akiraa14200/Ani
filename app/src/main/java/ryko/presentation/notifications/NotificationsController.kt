@@ -152,7 +152,7 @@ class NotificationsController : BaseComposeController() {
                             subtitle = if (mangaTab == MangaNotificationTab.New) {
                                 "New unread chapters from your sources will appear here."
                             } else {
-                                "Chapter updates from Recents → Updates will appear here.",
+                                "Chapter updates from Recents → Updates will appear here."
                             },
                         )
                         else -> LazyColumn(
