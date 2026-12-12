@@ -868,15 +868,25 @@ private fun CatalogueDetail(
                         }
                     }
                     if (!isManga) {
-                        Surface(
-                            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 14.dp),
-                            shape = RoundedCornerShape(50),
-                            color = Color(0xB30D1117),
-                            contentColor = Color.White,
-                        ) {
-                            Row(Modifier.padding(horizontal = 13.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(17.dp))
-                                Text("Trailer", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                        media.trailer?.let { trailer ->
+                            val trailerUrl = when (trailer.site?.lowercase()) {
+                                "youtube" -> trailer.id?.let { "https://www.youtube.com/watch?v=$it" }
+                                "dailymotion" -> trailer.id?.let { "https://www.dailymotion.com/video/$it" }
+                                else -> null
+                            }
+                            if (trailerUrl != null) {
+                                Surface(
+                                    onClick = { uriHandler.openUri(trailerUrl) },
+                                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 14.dp),
+                                    shape = RoundedCornerShape(50),
+                                    color = Color(0xB30D1117),
+                                    contentColor = Color.White,
+                                ) {
+                                    Row(Modifier.padding(horizontal = 13.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(17.dp))
+                                        Text("Trailer", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                                    }
+                                }
                             }
                         }
                     }
@@ -1046,7 +1056,7 @@ private fun CatalogueDetail(
                             castLoading -> Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                             castError != null -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(castError.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-                                TextButton(onClick = { castError = null; castLoading = false; selectedTab = CatalogueDetailTab.Overview; selectedTab = CatalogueDetailTab.Cast }) { Text("Try again") }
+                                TextButton(onClick = { scope.launch { castLoading = true; castError = null; runCatching { catalogueApi.getMediaCharacters(media.id.toInt()) }.onSuccess { cast = it }.onFailure { castError = it.message ?: "Unable to load cast" }; castLoading = false } }) { Text("Try again") }
                             }
                             cast.isEmpty() -> Text("No character information is available for this title.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                             else -> cast.forEach { edge ->
