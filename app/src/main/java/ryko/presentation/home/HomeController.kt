@@ -857,7 +857,7 @@ private fun CatalogueDetail(
                             androidx.compose.material3.FilledTonalIconButton(
                                 onClick = {
                                     val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                                        type = "text/plain"
+                                        setType("text/plain")
                                         putExtra(android.content.Intent.EXTRA_TEXT, "$title\n$aniListUrl")
                                     }
                                     context.startActivity(android.content.Intent.createChooser(send, "Share title"))
