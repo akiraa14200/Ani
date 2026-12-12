@@ -69,23 +69,24 @@ object SettingsSecurityScreen : ComposableSettings() {
                         },
                     ),
                 )
-                add(
-                    Preference.PreferenceItem.ListPreference(
-                        pref = preferences.lockAfter(),
-                        title = context.getString(MR.strings.lock_when_idle),
-                        subtitle = "Choose when Ryko should lock after inactivity",
-                        entries = listOf(0, 2, 5, 10, 20, 30, 60, 90, 120, -1)
-                            .associateWith { minutes ->
-                                when (minutes) {
-                                    0 -> context.getString(MR.strings.always)
-                                    -1 -> context.getString(MR.strings.never)
-                                    else -> context.getString(MR.plurals.after_minutes, minutes, minutes)
+                if (biometricsEnabled) {
+                    add(
+                        Preference.PreferenceItem.ListPreference(
+                            pref = preferences.lockAfter(),
+                            title = context.getString(MR.strings.lock_when_idle),
+                            subtitle = "Choose when Ryko should lock after inactivity",
+                            entries = listOf(0, 2, 5, 10, 20, 30, 60, 90, 120, -1)
+                                .associateWith { minutes ->
+                                    when (minutes) {
+                                        0 -> context.getString(MR.strings.always)
+                                        -1 -> context.getString(MR.strings.never)
+                                        else -> context.getString(MR.plurals.after_minutes, minutes, minutes)
+                                    }
                                 }
-                            }
-                            .toPersistentMap(),
-                        enabled = biometricsEnabled,
-                    ),
-                )
+                                .toPersistentMap(),
+                        ),
+                    )
+                }
             }
         }
 
