@@ -2,6 +2,7 @@ package ryko.presentation.component.preference.widget
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -41,15 +42,22 @@ fun TrackingPreferenceWidget(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TrackLogoIcon(tracker)
-            Text(
-                text = stringResource(tracker.nameRes()),
+            Column(
                 modifier = Modifier
                     .weight(1f)
                     .padding(horizontal = 16.dp),
-                maxLines = 1,
-                style = MaterialTheme.typography.titleLarge,
-                fontSize = TitleFontSize,
-            )
+            ) {
+                Text(
+                    text = stringResource(tracker.nameRes()),
+                    maxLines = 1,
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(
+                    text = if (checked) "Connected" else "Tap to connect",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             if (checked) {
                 Icon(
                     imageVector = Icons.Outlined.Done,

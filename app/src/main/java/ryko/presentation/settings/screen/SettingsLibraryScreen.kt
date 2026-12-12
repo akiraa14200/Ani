@@ -4,10 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
-import eu.kanade.tachiyomi.data.database.models.Category
-import ryko.domain.category.interactor.GetCategories
-import kotlinx.coroutines.runBlocking
-import kotlinx.collections.immutable.toPersistentMap
 import eu.kanade.tachiyomi.data.library.LibraryUpdateJob
 import eu.kanade.tachiyomi.ui.category.CategoryController
 import eu.kanade.tachiyomi.util.compose.LocalRouter
@@ -31,13 +27,6 @@ object SettingsLibraryScreen : ComposableSettings() {
         val context = LocalContext.current
         val router = LocalRouter.currentOrThrow
         val preferences: PreferencesHelper by injectLazy()
-        val getCategories: GetCategories by injectLazy()
-        val categories = listOf(Category.createDefault(context)) + runBlocking { getCategories.await() }
-        val categoryEntries = buildMap<Int, String> {
-            put(-2, "Last used")
-            put(-1, "Always ask")
-            categories.forEach { category -> category.id?.let { put(it, category.name) } }
-        }.toPersistentMap()
 
         return persistentListOf(
             Preference.PreferenceGroup(
@@ -65,13 +54,16 @@ object SettingsLibraryScreen : ComposableSettings() {
                             72 to "Every 3 days",
                             168 to "Weekly",
                         ),
-                        onValueChanged = { interval -> LibraryUpdateJob.setupTask(context, interval); true },
+                        onValueChanged = { interval -> LibraryUpdateJob.setupTask(context, interval) },
                     ),
                     Preference.PreferenceItem.ListPreference(
                         pref = preferences.defaultCategory(),
                         title = "Default category",
                         subtitle = "Choose how new entries are assigned.",
-                        entries = categoryEntries,
+                        entries = persistentMapOf(
+                            -2 to "Last used",
+                            -1 to "Always ask",
+                        ),
                     ),
                     Preference.PreferenceItem.TextPreference(
                         title = "Manage categories",

@@ -1,9 +1,14 @@
 package eu.kanade.tachiyomi.ui.setting.controllers
 
-import eu.kanade.tachiyomi.ui.setting.SettingsComposeController
-import ryko.presentation.settings.ComposableSettings
+import androidx.compose.runtime.Composable
+import cafe.adriel.voyager.navigator.Navigator
+import cafe.adriel.voyager.transitions.CrossfadeTransition
+import eu.kanade.tachiyomi.ui.base.controller.BaseComposeController
 import ryko.presentation.settings.screen.SettingsReaderScreen
 
-class SettingsReaderController : SettingsComposeController() {
-    override fun getComposableSettings(): ComposableSettings = SettingsReaderScreen
+class SettingsReaderController : BaseComposeController() {
+    @Composable
+    override fun ScreenContent() {
+        Navigator(screen = SettingsReaderScreen, content = { CrossfadeTransition(navigator = it) })
+    }
 }

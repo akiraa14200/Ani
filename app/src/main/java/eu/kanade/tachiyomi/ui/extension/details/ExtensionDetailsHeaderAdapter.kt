@@ -48,11 +48,13 @@ class ExtensionDetailsHeaderAdapter(private val presenter: ExtensionDetailsPrese
             val context = view.context
 
             extension.getApplicationIcon(context)?.let { binding.extensionIcon.setImageDrawable(it) }
+            binding.extensionIcon.contentDescription = extension.name
             binding.extensionTitle.text = extension.name
             binding.extensionVersion.text = context.getString(MR.strings.version_, extension.versionName)
             binding.extensionLang.text = context.getString(MR.strings.language_, LocaleHelper.getSourceDisplayName(extension.lang, context))
             binding.extensionNsfw.isVisible = extension.isNsfw
             binding.extensionPkg.text = extension.pkgName
+            binding.extensionSources.text = if (extension.sources.size == 1) "1 source available" else "${extension.sources.size} sources available"
 
             binding.extensionUninstallButton.setOnClickListener {
                 if (extension.isShared) {

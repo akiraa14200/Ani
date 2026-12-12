@@ -1,9 +1,12 @@
 package ryko.presentation.settings.screen
 
 import android.app.Activity
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
@@ -41,7 +44,7 @@ class SettingsTrackingScreen(private val controller: SettingsTrackingController)
         val preferences: PreferencesHelper by injectLazy()
         val manager: TrackManager by injectLazy()
         val sourceManager: SourceManager by injectLazy()
-        controller.refreshVersion
+        val refresh = controller.refreshVersion
 
         fun trackerPreference(service: TrackService, login: () -> Unit = {}) =
             Preference.PreferenceItem.TextPreference(
@@ -49,9 +52,7 @@ class SettingsTrackingScreen(private val controller: SettingsTrackingController)
                 subtitle = if (service.isLogged) "Connected" else "Not connected",
                 onClick = {
                     if (service.isLogged) {
-                        if (service is EnhancedTrackService) {
-                            service.logout()
-                        } else TrackLogoutDialog(service).apply {
+                        TrackLogoutDialog(service).apply {
                             targetController = controller
                         }.showDialog(router)
                     } else if (service is EnhancedTrackService) {
@@ -109,9 +110,9 @@ class SettingsTrackingScreen(private val controller: SettingsTrackingController)
                 title = "Enhanced tracking",
                 enabled = true,
                 preferenceItems = persistentListOf(
-                    *manager.services.filter { it is EnhancedTrackService }
-                        .filter { service -> sourceManager.getCatalogueSources().any { (service as EnhancedTrackService).accept(it) } }
-                        .map { trackerPreference(it) }
+                    *manager.services.filterIsInstance<EnhancedTrackService>()
+                        .filter { service -> sourceManager.getCatalogueSources().any { service.accept(it) } }
+                        .map { trackerPreference(it) { it.loginNoop() } }
                         .toTypedArray(),
                 ),
             ),
