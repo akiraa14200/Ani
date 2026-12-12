@@ -46,7 +46,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import cafe.adriel.voyager.navigator.LocalNavigator
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.tachiyomi.ui.setting.controllers.SettingsAppearanceController
 import eu.kanade.tachiyomi.ui.setting.controllers.SettingsDownloadController
@@ -56,8 +55,8 @@ import eu.kanade.tachiyomi.ui.setting.controllers.SettingsReaderController
 import eu.kanade.tachiyomi.ui.setting.controllers.SettingsSecurityController
 import eu.kanade.tachiyomi.ui.setting.controllers.SettingsTrackingController
 import eu.kanade.tachiyomi.ui.setting.controllers.SettingsBrowseController
-import eu.kanade.tachiyomi.ui.setting.controllers.SettingsMainController
 import eu.kanade.tachiyomi.ui.setting.controllers.SettingsDataController
+import eu.kanade.tachiyomi.ui.source.BrowseController
 import eu.kanade.tachiyomi.util.compose.LocalRouter
 import eu.kanade.tachiyomi.util.compose.currentOrThrow
 import eu.kanade.tachiyomi.util.view.withFadeTransaction
@@ -109,7 +108,7 @@ object SettingsHomeScreen : ComposableSettings() {
                 router.pushController(SettingsTrackingController().withFadeTransaction())
             },
             SettingsDestination("Extensions", "Install, update and manage manga sources", Icons.Outlined.Extension) {
-                router.pushController(SettingsMainController().apply { openExtensions() })
+                router.pushController(BrowseController().apply {\n                    showingExtensions = true\n                    launchedFromSettings = true\n                }.withFadeTransaction())
             },
             SettingsDestination("Migration", "Move manga entries between sources", Icons.Outlined.SwapHoriz) {
                 router.pushController(eu.kanade.tachiyomi.ui.migration.MigrationController().withFadeTransaction())
