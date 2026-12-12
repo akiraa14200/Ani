@@ -137,7 +137,7 @@ object SettingsGeneralScreen : ComposableSettings() {
                         title = "Automatically update Ryko",
                         subtitle = "Choose when app updates may be downloaded",
                         entries = linkedMapOf(
-                            AppDownloadInstallJob.ONLY_ON_ANY_NETWORK to context.getString(MR.strings.over_any_network),
+                            AppDownloadInstallJob.ALWAYS to context.getString(MR.strings.over_any_network),
                             AppDownloadInstallJob.ONLY_ON_UNMETERED to context.getString(MR.strings.over_wifi_only),
                             AppDownloadInstallJob.NEVER to context.getString(MR.strings.dont_auto_update),
                         ).toPersistentMap(),
