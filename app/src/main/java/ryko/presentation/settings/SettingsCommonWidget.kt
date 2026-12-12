@@ -11,7 +11,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -19,6 +18,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.util.fastForEachIndexed
 import eu.kanade.tachiyomi.core.storage.preference.collectAsState
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
@@ -127,22 +127,30 @@ fun PreferenceScreen(
                 is Preference.PreferenceGroup -> {
                     if (!preference.enabled) return@fastForEachIndexed
                     item {
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = MaterialTheme.shapes.extraLarge,
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                            contentColor = MaterialTheme.colorScheme.onSurface,
-                        ) {
-                            Column {
-                                PreferenceGroupHeader(title = preference.title)
-                                preference.preferenceItems.forEachIndexed { rowIndex, item ->
-                                    PreferenceItem(item = item, highlightKey = highlightKey)
-                                    if (rowIndex != preference.preferenceItems.lastIndex) {
-                                        HorizontalDivider(
-                                            modifier = Modifier.padding(start = 64.dp, end = 16.dp),
-                                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.32f),
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            PreferenceGroupHeader(title = preference.title)
+                            preference.preferenceItems.forEachIndexed { rowIndex, item ->
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = when {
+                                        preference.preferenceItems.size == 1 -> RoundedCornerShape(24.dp)
+                                        rowIndex == 0 -> RoundedCornerShape(
+                                            topStart = 24.dp, topEnd = 24.dp,
+                                            bottomEnd = 4.dp, bottomStart = 4.dp,
                                         )
-                                    }
+                                        rowIndex == preference.preferenceItems.lastIndex -> RoundedCornerShape(
+                                            topStart = 4.dp, topEnd = 4.dp,
+                                            bottomEnd = 24.dp, bottomStart = 24.dp,
+                                        )
+                                        else -> RoundedCornerShape(4.dp)
+                                    },
+                                    color = MaterialTheme.colorScheme.surfaceContainer,
+                                    contentColor = MaterialTheme.colorScheme.onSurface,
+                                ) {
+                                    PreferenceItem(item = item, highlightKey = highlightKey)
+                                }
+                                if (rowIndex != preference.preferenceItems.lastIndex) {
+                                    Gap(padding = 2.dp)
                                 }
                             }
                         }
@@ -152,8 +160,9 @@ fun PreferenceScreen(
                 is Preference.PreferenceItem<*> -> item {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.extraLarge,
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        shape = RoundedCornerShape(24.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
                     ) {
                         PreferenceItem(item = preference, highlightKey = highlightKey)
                     }
