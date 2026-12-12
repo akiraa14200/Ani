@@ -89,6 +89,23 @@ private fun ColorScheme.withAccent(accent: AccentPalette, dark: Boolean): ColorS
     surfaceTint = if (dark) accent.dark else accent.light,
 )
 
+
+private fun ColorScheme.withContrast(level: String, dark: Boolean): ColorScheme = when (level) {
+    "MEDIUM" -> copy(
+        onSurface = if (dark) Color(0xFFF4F4F4) else Color(0xFF111111),
+        onSurfaceVariant = if (dark) Color(0xFFE0E0E0) else Color(0xFF303030),
+        outline = if (dark) Color(0xFFB8B8B8) else Color(0xFF555555),
+        outlineVariant = if (dark) Color(0xFF777777) else Color(0xFF888888),
+    )
+    "HIGH" -> copy(
+        onSurface = if (dark) Color.White else Color.Black,
+        onSurfaceVariant = if (dark) Color.White else Color(0xFF171717),
+        outline = if (dark) Color(0xFFE0E0E0) else Color(0xFF303030),
+        outlineVariant = if (dark) Color(0xFFAAAAAA) else Color(0xFF666666),
+    )
+    else -> this
+}
+
 private fun ColorScheme.amoled(): ColorScheme = copy(
     background = Color.Black, surface = Color.Black, surfaceDim = Color.Black,
     surfaceBright = Color(0xFF242620), surfaceContainerLowest = Color.Black,
@@ -103,6 +120,7 @@ fun RykoTheme(content: @Composable () -> Unit) {
     val nightMode by preferences.nightMode().changes().collectAsState(initial = preferences.nightMode().get())
     val accentName by preferences.rykoAccent().changes().collectAsState(initial = preferences.rykoAccent().get())
     val dynamicEnabled by preferences.rykoDynamicColors().changes().collectAsState(initial = preferences.rykoDynamicColors().get())
+    val contrastLevel by preferences.rykoContrast().changes().collectAsState(initial = preferences.rykoContrast().get())
     val systemDark = isSystemInDarkTheme()
     val isDark = when (nightMode) {
         AppCompatDelegate.MODE_NIGHT_YES -> true
@@ -118,6 +136,7 @@ fun RykoTheme(content: @Composable () -> Unit) {
     }
     val accent = AccentPalettes[accentName] ?: AccentPalettes.getValue("OLIVE")
     val colourScheme = (if (dynamicEnabled && dynamicAvailable) baseScheme else baseScheme.withAccent(accent, isDark))
+        .withContrast(contrastLevel, isDark)
         .let { if (isDark && ThemeUtil.isPitchBlack(context)) it.amoled() else it }
 
     val expressiveShapes = Shapes(
