@@ -4,11 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
-import eu.kanade.tachiyomi.data.preference.PreferenceKeys
 import eu.kanade.tachiyomi.util.compose.LocalRouter
 import eu.kanade.tachiyomi.util.compose.currentOrThrow
 import eu.kanade.tachiyomi.extension.ExtensionUpdateJob
-import eu.kanade.tachiyomi.ui.migration.MigrationController
 import eu.kanade.tachiyomi.ui.migration.MigrationController
 import eu.kanade.tachiyomi.util.view.withFadeTransaction
 import ryko.domain.ui.UiPreferences
@@ -42,7 +40,7 @@ object SettingsBrowseScreen : ComposableSettings() {
                         subtitle = "Keep your catalogue focused on entries you have not added",
                     ),
                     Preference.PreferenceItem.SwitchPreference(
-                        pref = preferences.getBooleanPref(PreferenceKeys.onlySearchPinned),
+                        pref = preferences.onlySearchPinned(),
                         title = "Only search pinned sources",
                         subtitle = "Limit global search to sources you have pinned",
                     ),
@@ -99,7 +97,7 @@ object SettingsBrowseScreen : ComposableSettings() {
                 title = "NSFW sources",
                 preferenceItems = persistentListOf(
                     Preference.PreferenceItem.SwitchPreference(
-                        pref = preferences.getBooleanPref(PreferenceKeys.showNsfwSource),
+                        pref = preferences.showNsfwSources(),
                         title = "Show NSFW sources",
                         subtitle = "Requires an app restart to take effect",
                     ),
