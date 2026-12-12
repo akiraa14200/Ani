@@ -7,10 +7,8 @@ import androidx.compose.ui.platform.LocalContext
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.tachiyomi.data.database.models.Category
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
-import eu.kanade.tachiyomi.data.preference.changesIn
 import eu.kanade.tachiyomi.domain.download.DownloadPreferences
 import eu.kanade.tachiyomi.domain.category.interactor.GetCategories
-import eu.kanade.tachiyomi.data.updater.AppDownloadInstallJob
 import eu.kanade.tachiyomi.core.storage.preference.collectAsState
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentMap
@@ -18,6 +16,7 @@ import ryko.i18n.MR
 import ryko.presentation.component.preference.Preference
 import ryko.presentation.settings.ComposableSettings
 import uy.kohesive.injekt.injectLazy
+import ryko.util.lang.getString
 
 object SettingsDownloadScreen : ComposableSettings() {
     private fun readResolve(): Any = SettingsDownloadScreen
@@ -48,10 +47,10 @@ object SettingsDownloadScreen : ComposableSettings() {
         ).toPersistentMap()
         val aheadRules = linkedMapOf(
             0 to context.getString(MR.strings.never),
-            2 to context.resources.getQuantityString(MR.plurals.next_unread_chapters.resourceId, 2, 2),
-            3 to context.resources.getQuantityString(MR.plurals.next_unread_chapters.resourceId, 3, 3),
-            5 to context.resources.getQuantityString(MR.plurals.next_unread_chapters.resourceId, 5, 5),
-            10 to context.resources.getQuantityString(MR.plurals.next_unread_chapters.resourceId, 10, 10),
+            2 to context.getString(MR.plurals.next_unread_chapters, 2, 2),
+            3 to context.getString(MR.plurals.next_unread_chapters, 3, 3),
+            5 to context.getString(MR.plurals.next_unread_chapters, 5, 5),
+            10 to context.getString(MR.plurals.next_unread_chapters, 10, 10),
         ).toPersistentMap()
 
         return persistentListOf(
