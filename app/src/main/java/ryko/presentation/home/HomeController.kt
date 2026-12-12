@@ -27,12 +27,20 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -61,12 +69,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import eu.kanade.tachiyomi.data.track.anilist.AnilistCatalogueApi
 import eu.kanade.tachiyomi.data.track.anilist.CatalogueManga
+import eu.kanade.tachiyomi.data.track.anilist.CatalogueCharacterEdge
 import eu.kanade.tachiyomi.data.track.anilist.AiringEpisode
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.ui.base.controller.BaseComposeController
@@ -112,6 +122,7 @@ class HomeController : BaseComposeController() {
             CatalogueDetail(
                 media = selected,
                 type = selectedMediaType,
+                catalogueApi = catalogueApi,
                 onBack = { selectedMedia = null },
                 onRead = { showReadPicker = true },
             )
@@ -765,19 +776,28 @@ private fun HomePosterSection(
     }
 }
 
+private enum class CatalogueDetailTab { Overview, Cast, Stats, Social }
+
 @Composable
 private fun CatalogueDetail(
     media: CatalogueManga,
     type: String,
+    catalogueApi: AnilistCatalogueApi,
     onBack: () -> Unit,
     onRead: () -> Unit,
 ) {
     var synopsisExpanded by rememberSaveable(media.id) { mutableStateOf(false) }
+    var selectedTab by rememberSaveable(media.id) { mutableStateOf(CatalogueDetailTab.Overview) }
+    var cast by remember(media.id) { mutableStateOf<List<CatalogueCharacterEdge>>(emptyList()) }
+    var castLoading by remember(media.id) { mutableStateOf(false) }
+    var castError by remember(media.id) { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     val aniListUrl = "https://anilist.co/${if (type == "MANGA") "manga" else "anime"}/${media.id}"
     val isManga = type == "MANGA"
     val title = media.title.userPreferred
-    val synopsis = media.description?.replace(Regex("<[^>]*>"), "")?.trim().orEmpty()
+    val synopsis = media.description?.replace(Regex("<[^>]*>"), "")?.replace("&amp;", "&")?.replace("&quot;", "\"")?.trim().orEmpty()
     val metadata = listOfNotNull(
         media.format?.replace('_', ' ')?.lowercase()?.replaceFirstChar { it.uppercase() },
         media.status?.replace('_', ' ')?.lowercase()?.replaceFirstChar { it.uppercase() },
@@ -785,13 +805,24 @@ private fun CatalogueDetail(
         (if (isManga) media.chapters else media.episodes)?.let { if (isManga) "$it chapters" else "$it episodes" },
     )
 
+    LaunchedEffect(media.id, selectedTab) {
+        if (selectedTab == CatalogueDetailTab.Cast && cast.isEmpty() && !castLoading && castError == null) {
+            castLoading = true
+            runCatching { catalogueApi.getMediaCharacters(media.id.toInt()) }
+                .onSuccess { cast = it }
+                .onFailure { castError = it.message ?: "Unable to load cast" }
+            castLoading = false
+        }
+    }
+
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 32.dp),
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).navigationBarsPadding(),
+        contentPadding = PaddingValues(bottom = 40.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        item(key = "detail-hero-\${media.id}") {
-            Box(Modifier.fillMaxWidth().height(264.dp)) {
+        item(key = "detail-hero-${media.id}") {
+            val background = MaterialTheme.colorScheme.background
+            Box(Modifier.fillMaxWidth().height(258.dp)) {
                 AsyncImage(
                     model = media.bannerImage?.takeIf { it.isNotBlank() } ?: media.coverImage.large,
                     contentDescription = null,
@@ -800,52 +831,73 @@ private fun CatalogueDetail(
                 )
                 Box(
                     Modifier.fillMaxSize().background(
-                        Brush.verticalGradient(listOf(Color(0x33000000), Color(0x55000000), MaterialTheme.colorScheme.surface)),
+                        Brush.verticalGradient(
+                            0f to Color(0x18000000),
+                            0.42f to Color(0x33000000),
+                            0.72f to background.copy(alpha = 0.72f),
+                            1f to background,
+                        ),
                     ),
                 )
                 Row(
-                    Modifier.fillMaxWidth().align(Alignment.TopStart).padding(horizontal = 12.dp, vertical = 12.dp),
+                    Modifier.fillMaxWidth().align(Alignment.TopStart).statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+                    androidx.compose.material3.FilledTonalIconButton(
+                        onClick = onBack,
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Color(0x660D1117), contentColor = Color.White),
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
-                    TextButton(onClick = { uriHandler.openUri(aniListUrl) }) {
-                        Text("Open AniList", color = Color.White, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        androidx.compose.material3.FilledTonalIconButton(
+                            onClick = { uriHandler.openUri(aniListUrl) },
+                            colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Color(0x660D1117), contentColor = Color.White),
+                        ) { Icon(Icons.Default.FavoriteBorder, contentDescription = "Open favourites on AniList") }
+                        androidx.compose.material3.FilledTonalIconButton(
+                            onClick = {
+                                val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(android.content.Intent.EXTRA_TEXT, "$title\n$aniListUrl")
+                                }
+                                context.startActivity(android.content.Intent.createChooser(send, "Share title"))
+                            },
+                            colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Color(0x660D1117), contentColor = Color.White),
+                        ) { Icon(Icons.Default.Share, contentDescription = "Share title") }
                     }
                 }
-                Surface(
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-                    shape = RoundedCornerShape(50),
-                    color = Color(0xAA101418),
-                    contentColor = Color.White,
-                ) {
-                    Text(
-                        if (isManga) "MANGA" else "ANIME",
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                    )
+                if (!isManga) {
+                    Surface(
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 14.dp),
+                        shape = RoundedCornerShape(50),
+                        color = Color(0xB30D1117),
+                        contentColor = Color.White,
+                    ) {
+                        Row(Modifier.padding(horizontal = 13.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(17.dp))
+                            Text("Trailer", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                 }
             }
         }
 
-        item(key = "detail-heading-\${media.id}") {
+        item(key = "detail-heading-${media.id}") {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 0.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 MangaCover(
                     data = media.coverImage.large,
-                    modifier = Modifier.width(116.dp),
+                    modifier = Modifier.width(116.dp).height(174.dp),
                     ratio = 2f / 3f,
                     contentDescription = title,
                     shape = RoundedCornerShape(20.dp),
                 )
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                    Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, maxLines = 4, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onBackground)
                     Text(
                         listOfNotNull(media.title.native, media.title.romaji).distinct().firstOrNull().orEmpty(),
                         style = MaterialTheme.typography.bodySmall,
@@ -853,12 +905,13 @@ private fun CatalogueDetail(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    Text(metadata.filter { it.isNotBlank() }.take(3).joinToString("  ·  "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Icon(Icons.Default.Star, contentDescription = "AniList score", tint = Color(0xFFFFC34D))
-                        Text(media.averageScore?.let { "%.1f".format(it / 10f) } ?: "N/A", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text("AniList score", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(media.averageScore?.let { "%.1f".format(it / 10f) } ?: "N/A", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+                        Text("weighted", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(Icons.Default.Info, contentDescription = "AniList score", modifier = Modifier.size(15.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Text(metadata.joinToString("  ·  "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -869,106 +922,166 @@ private fun CatalogueDetail(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Button(
+                FilledTonalButton(
                     onClick = { uriHandler.openUri(aniListUrl) },
                     modifier = Modifier.weight(1f).height(56.dp),
                     shape = RoundedCornerShape(50),
                     contentPadding = PaddingValues(horizontal = 12.dp),
                 ) {
-                    Text("Add to list", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text("＋  Add to list", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
                 if (isManga) {
-                    Button(
+                    OutlinedButton(
                         onClick = onRead,
-                        modifier = Modifier.weight(1f).height(56.dp),
+                        modifier = Modifier.height(56.dp),
                         shape = RoundedCornerShape(50),
-                        contentPadding = PaddingValues(horizontal = 12.dp),
                     ) {
-                        Text("Read", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Icon(Icons.Default.BookmarkBorder, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("Read", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     }
                 } else {
                     OutlinedButton(
                         onClick = { uriHandler.openUri(aniListUrl) },
-                        modifier = Modifier.weight(1f).height(56.dp),
+                        modifier = Modifier.height(56.dp),
                         shape = RoundedCornerShape(50),
                     ) {
+                        Icon(Icons.Default.BookmarkBorder, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
                         Text("Plan", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
         }
 
-        item(key = "detail-meta-\${media.id}") {
-            Surface(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                shape = RoundedCornerShape(22.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
+        if (!isManga && media.nextAiringEpisode != null) {
+            item(key = "detail-next-episode-${media.id}") {
+                Surface(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                ) {
+                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Text("Episode ${media.nextAiringEpisode.episode} airs in ${media.nextAiringEpisode.timeUntilAiring / 86400}d ${(media.nextAiringEpisode.timeUntilAiring % 86400) / 3600}h", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+
+        item(key = "detail-tabs-${media.id}") {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("AT A GLANCE", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        metadata.forEach { value ->
-                            Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceContainerHighest) {
-                                Text(value, modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp), style = MaterialTheme.typography.labelMedium)
+                CatalogueDetailTab.entries.forEach { tab ->
+                    val selected = selectedTab == tab
+                    Surface(
+                        onClick = { selectedTab = tab },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+                        contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                    ) {
+                        Column(Modifier.padding(vertical = 12.dp, horizontal = 3.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            if (tab == CatalogueDetailTab.Overview) Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.size(18.dp))
+                            if (tab == CatalogueDetailTab.Cast) Icon(Icons.Default.People, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Text(tab.name, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+                        }
+                    }
+                }
+            }
+        }
+
+        when (selectedTab) {
+            CatalogueDetailTab.Overview -> {
+                item(key = "detail-synopsis-${media.id}") {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                        shape = RoundedCornerShape(24.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    ) {
+                        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text("SYNOPSIS", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                Icon(Icons.Default.Info, contentDescription = "Synopsis", tint = MaterialTheme.colorScheme.primary)
+                            }
+                            Text(
+                                if (synopsis.isBlank()) "No synopsis available." else synopsis,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = if (synopsisExpanded) Int.MAX_VALUE else 5,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (synopsis.length > 220) {
+                                TextButton(onClick = { synopsisExpanded = !synopsisExpanded }) {
+                                    Text(if (synopsisExpanded) "Read less  ⌃" else "Read more  ⌄")
+                                }
                             }
                         }
                     }
-                    if (media.genres.isNotEmpty()) {
-                        Text(media.genres.joinToString("  ·  "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
                 }
-            }
-        }
-
-        item(key = "detail-tabs-\${media.id}") {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primaryContainer) {
-                    Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(16.dp)); Text("Overview", color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold) }
-                }
-                Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceContainer) {
-                    Text("Information", modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp), style = MaterialTheme.typography.labelLarge)
-                }
-            }
-        }
-
-        item(key = "detail-synopsis-\${media.id}") {
-            Surface(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-            ) {
-                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("SYNOPSIS", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                    Text(
-                        if (synopsis.isBlank()) "No synopsis available." else synopsis,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = if (synopsisExpanded) Int.MAX_VALUE else 5,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (synopsis.length > 220) {
-                        TextButton(onClick = { synopsisExpanded = !synopsisExpanded }) {
-                            Text(if (synopsisExpanded) "Read less  ⌃" else "Read more  ⌄")
+                item(key = "detail-information-${media.id}") {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Box(Modifier.width(4.dp).height(28.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
+                            Text("Information", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        }
+                        Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                DetailInfoRow("Format", media.format?.replace('_', ' ') ?: "Unknown")
+                                DetailInfoRow("Status", media.status?.replace('_', ' ') ?: "Unknown")
+                                DetailInfoRow("Start year", media.startDate?.year?.toString() ?: "Unknown")
+                                DetailInfoRow(if (isManga) "Chapters" else "Episodes", (if (isManga) media.chapters else media.episodes)?.toString() ?: "Unknown")
+                                DetailInfoRow("Popularity", media.popularity?.toString() ?: "Unknown")
+                                if (media.genres.isNotEmpty()) DetailInfoRow("Genres", media.genres.joinToString(", "))
+                            }
                         }
                     }
                 }
             }
-        }
-
-        item(key = "detail-information-\${media.id}") {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(Modifier.width(4.dp).height(28.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
-                    Text("Information", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            CatalogueDetailTab.Cast -> {
+                item(key = "detail-cast-${media.id}") {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Text(if (isManga) "Characters" else "Characters & Voice Actors", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        when {
+                            castLoading -> Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                            castError != null -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(castError.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                                TextButton(onClick = { castError = null; castLoading = false; selectedTab = CatalogueDetailTab.Overview; selectedTab = CatalogueDetailTab.Cast }) { Text("Try again") }
+                            }
+                            cast.isEmpty() -> Text("No character information is available for this title.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            else -> cast.forEach { edge ->
+                                Card(
+                                    shape = RoundedCornerShape(20.dp),
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                                ) {
+                                    Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        AsyncImage(model = edge.node.image.large, contentDescription = edge.node.name.full, modifier = Modifier.size(64.dp).clip(RoundedCornerShape(14.dp)), contentScale = ContentScale.Crop)
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Text(edge.node.name.full ?: "Unknown character", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                            Text(edge.role?.replaceFirstChar { it.uppercase() } ?: "Character", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                                            if (!isManga) edge.voiceActors.firstOrNull()?.let { actor ->
+                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                                    AsyncImage(model = actor.image.large, contentDescription = actor.name.full, modifier = Modifier.size(28.dp).clip(CircleShape), contentScale = ContentScale.Crop)
+                                                    Column {
+                                                        Text(actor.name.full ?: "Voice actor", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                                                        Text(actor.languageV2 ?: "Voice actor", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
-                Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        DetailInfoRow("Format", media.format?.replace('_', ' ') ?: "Unknown")
-                        DetailInfoRow("Status", media.status?.replace('_', ' ') ?: "Unknown")
-                        DetailInfoRow("Start year", media.startDate?.year?.toString() ?: "Unknown")
-                        DetailInfoRow(if (isManga) "Chapters" else "Episodes", (if (isManga) media.chapters else media.episodes)?.toString() ?: "Unknown")
-                        DetailInfoRow("Popularity", media.popularity?.toString() ?: "Unknown")
-                        if (media.genres.isNotEmpty()) DetailInfoRow("Genres", media.genres.joinToString(", "))
+            }
+            CatalogueDetailTab.Stats, CatalogueDetailTab.Social -> {
+                item(key = "detail-coming-${media.id}-${selectedTab.name}") {
+                    Surface(Modifier.fillMaxWidth().padding(horizontal = 20.dp), shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                        Text("${selectedTab.name} will be available in a future update.", modifier = Modifier.padding(22.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }
