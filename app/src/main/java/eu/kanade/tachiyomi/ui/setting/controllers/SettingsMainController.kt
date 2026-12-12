@@ -93,7 +93,10 @@ class SettingsMainController : SettingsLegacyController(), FloatingSearchInterfa
             title = "Extensions"
             summary = "Install, update and manage manga sources"
             onClick {
-                navigateTo(BrowseController().apply { showingExtensions = true })
+                navigateTo(BrowseController().apply {
+                    showingExtensions = true
+                    launchedFromSettings = true
+                })
             }
         }
         preference {
