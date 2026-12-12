@@ -11,6 +11,8 @@ import com.bluelinelabs.conductor.RouterTransaction
 import com.bluelinelabs.conductor.changehandler.SimpleSwapChangeHandler
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.main.FloatingSearchInterface
+import eu.kanade.tachiyomi.ui.source.BrowseController
+import eu.kanade.tachiyomi.ui.migration.MigrationController
 import eu.kanade.tachiyomi.ui.more.AboutController
 import eu.kanade.tachiyomi.ui.setting.SettingsLegacyController
 import eu.kanade.tachiyomi.ui.setting.controllers.legacy.SettingsAdvancedLegacyController
@@ -84,6 +86,22 @@ class SettingsMainController : SettingsLegacyController(), FloatingSearchInterfa
             iconTint = tintColor
             titleRes = MR.strings.tracking
             onClick { navigateTo(SettingsTrackingController()) }
+        }
+        preference {
+            iconRes = R.drawable.ic_extension_24dp
+            iconTint = tintColor
+            title = "Extensions"
+            summary = "Install, update and manage manga sources"
+            onClick {
+                navigateTo(BrowseController().apply { showingExtensions = true })
+            }
+        }
+        preference {
+            iconRes = R.drawable.ic_sync_24dp
+            iconTint = tintColor
+            title = "Migration"
+            summary = "Move manga entries between sources"
+            onClick { navigateTo(MigrationController()) }
         }
         preferenceLongClickable {
             iconRes = R.drawable.ic_storage_24dp
