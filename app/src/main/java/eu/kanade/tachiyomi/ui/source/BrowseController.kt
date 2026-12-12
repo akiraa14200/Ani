@@ -109,6 +109,17 @@ class BrowseController :
 
     var showingExtensions = false
 
+    /**
+     * This Browse instance is only a temporary host for the Settings extension manager.
+     * After returning from extension details, return directly to Settings.
+     */
+    var launchedFromSettings = false
+    private var returnToSettingsAfterExtensionDetails = false
+
+    fun markExtensionDetailsOpened() {
+        if (launchedFromSettings) returnToSettingsAfterExtensionDetails = true
+    }
+
     var snackbar: Snackbar? = null
 
     private var ogRadius = 0f
@@ -564,6 +575,11 @@ class BrowseController :
 
     override fun onChangeEnded(handler: ControllerChangeHandler, type: ControllerChangeType) {
         super.onChangeEnded(handler, type)
+        if (type.isEnter && returnToSettingsAfterExtensionDetails) {
+            returnToSettingsAfterExtensionDetails = false
+            router.popController(this)
+            return
+        }
         if (type.isEnter) {
             binding.bottomSheet.root.canExpand = true
             setBottomPadding()
