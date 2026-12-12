@@ -75,6 +75,8 @@ class PreferencesHelper(val context: Context, val preferenceStore: PreferenceSto
 
     fun rykoDynamicColors() = preferenceStore.getBoolean(Keys.rykoDynamicColors, false)
 
+    fun rykoContrast() = preferenceStore.getString(Keys.rykoContrast, "STANDARD")
+
     private val supportsDynamic = DynamicColors.isDynamicColorAvailable()
     fun lightTheme() = preferenceStore.getEnum(Keys.lightTheme, if (supportsDynamic) Themes.MONET else Themes.DEFAULT)
     fun darkTheme() = preferenceStore.getEnum(Keys.darkTheme, if (supportsDynamic) Themes.MONET else Themes.DEFAULT)
