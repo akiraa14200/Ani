@@ -44,6 +44,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.tachiyomi.ui.setting.controllers.SettingsAppearanceController
+import eu.kanade.tachiyomi.ui.setting.controllers.SettingsAdvancedController
 import eu.kanade.tachiyomi.ui.setting.controllers.SettingsDownloadController
 import eu.kanade.tachiyomi.ui.setting.controllers.SettingsGeneralController
 import eu.kanade.tachiyomi.ui.setting.controllers.SettingsLibraryController
@@ -121,7 +122,7 @@ object SettingsHomeScreen : ComposableSettings() {
                 router.pushController(SettingsSecurityController().withFadeTransaction())
             },
             SettingsDestination("Advanced", "Diagnostics and advanced options", Icons.Outlined.Code) {
-                router.pushController(eu.kanade.tachiyomi.ui.setting.controllers.legacy.SettingsAdvancedLegacyController().withFadeTransaction())
+                router.pushController(SettingsAdvancedController().withFadeTransaction())
             },
             SettingsDestination("About Ryko", "Version, licences and project information", Icons.Outlined.Info) {
                 router.pushController(eu.kanade.tachiyomi.ui.more.AboutController().withFadeTransaction())
