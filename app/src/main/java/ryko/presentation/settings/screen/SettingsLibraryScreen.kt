@@ -54,7 +54,7 @@ object SettingsLibraryScreen : ComposableSettings() {
                             72 to "Every 3 days",
                             168 to "Weekly",
                         ),
-                        onValueChanged = { interval -> LibraryUpdateJob.setupTask(context, interval) },
+                        onValueChanged = { interval -> LibraryUpdateJob.setupTask(context, interval); true },
                     ),
                     Preference.PreferenceItem.ListPreference(
                         pref = preferences.defaultCategory(),

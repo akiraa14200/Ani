@@ -112,7 +112,11 @@ class SettingsTrackingScreen(private val controller: SettingsTrackingController)
                 preferenceItems = persistentListOf(
                     *manager.services.filterIsInstance<EnhancedTrackService>()
                         .filter { service -> sourceManager.getCatalogueSources().any { service.accept(it) } }
-                        .map { trackerPreference(it) { it.loginNoop() } }
+                        .mapNotNull { service ->
+                            (service as? TrackService)?.let { trackService ->
+                                trackerPreference(trackService) { service.loginNoop() }
+                            }
+                        }
                         .toTypedArray(),
                 ),
             ),
