@@ -1,12 +1,8 @@
 package ryko.presentation.settings.screen
 
 import android.app.Activity
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
@@ -44,22 +40,16 @@ class SettingsTrackingScreen(private val controller: SettingsTrackingController)
         val preferences: PreferencesHelper by injectLazy()
         val manager: TrackManager by injectLazy()
         val sourceManager: SourceManager by injectLazy()
-        val refresh = controller.refreshVersion
 
-        fun trackerPreference(service: TrackService, login: () -> Unit = {}) =
-            Preference.PreferenceItem.TextPreference(
+        fun trackerPreference(service: TrackService, login: () -> Unit) =
+            Preference.PreferenceItem.TrackerPreference(
+                tracker = service,
                 title = context.getString(service.nameRes()),
-                subtitle = if (service.isLogged) "Connected" else "Not connected",
-                onClick = {
-                    if (service.isLogged) {
-                        TrackLogoutDialog(service).apply {
-                            targetController = controller
-                        }.showDialog(router)
-                    } else if (service is EnhancedTrackService) {
-                        service.loginNoop()
-                    } else {
-                        login()
-                    }
+                login = login,
+                logout = {
+                    TrackLogoutDialog(service).apply {
+                        targetController = controller
+                    }.showDialog(router)
                 },
             )
 
