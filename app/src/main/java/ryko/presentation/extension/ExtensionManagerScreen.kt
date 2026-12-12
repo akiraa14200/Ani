@@ -53,6 +53,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -63,7 +65,7 @@ import eu.kanade.tachiyomi.extension.model.Extension
 import eu.kanade.tachiyomi.extension.model.InstallStep
 import eu.kanade.tachiyomi.extension.model.InstalledExtensionsOrder
 import eu.kanade.tachiyomi.ui.extension.ExtensionFilterController
-import eu.kanade.tachiyomi.ui.extension.details.ExtensionDetailsController as LegacyExtensionDetailsController
+import ryko.presentation.extension.repo.ExtensionRepoController
 import eu.kanade.tachiyomi.util.compose.LocalBackPress
 import eu.kanade.tachiyomi.util.compose.LocalRouter
 import eu.kanade.tachiyomi.util.compose.currentOrThrow
@@ -129,6 +131,11 @@ class ExtensionManagerScreen : Screen() {
             onNavigationIconClicked = back,
             scrollBehavior = enterAlwaysAppBarScrollBehavior(),
             actions = {
+                IconButton(onClick = {
+                    router.pushController(ExtensionRepoController().withFadeTransaction())
+                }) {
+                    Icon(Icons.Outlined.Language, contentDescription = "Extension repositories")
+                }
                 IconButton(onClick = {
                     router.pushController(ExtensionFilterController().withFadeTransaction())
                 }) {
@@ -253,7 +260,7 @@ class ExtensionManagerScreen : Screen() {
                                 },
                                 onDetails = {
                                     if (extension is Extension.Installed) {
-                                        router.pushController(LegacyExtensionDetailsController(extension.pkgName).withFadeTransaction())
+                                        router.pushController(ExtensionDetailsController(extension.pkgName).withFadeTransaction())
                                     }
                                 },
                                 onTrust = { pendingTrust = extension as? Extension.Untrusted },
@@ -321,17 +328,31 @@ private fun ExtensionCard(
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Surface(
-                    modifier = Modifier.size(52.dp),
+                    modifier = Modifier.size(56.dp),
                     shape = RoundedCornerShape(18.dp),
                     color = if (untrusted) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer,
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = if (untrusted) Icons.Outlined.Warning else Icons.Outlined.Extension,
-                            contentDescription = null,
-                            tint = if (untrusted) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.size(28.dp),
-                        )
+                        val iconModel: Any? = when (extension) {
+                            is Extension.Installed -> extension.icon
+                            is Extension.Available -> extension.iconUrl.takeIf { it.isNotBlank() }
+                            is Extension.Untrusted -> null
+                        }
+                        if (iconModel != null && !untrusted) {
+                            AsyncImage(
+                                model = iconModel,
+                                contentDescription = "${extension.name} icon",
+                                modifier = Modifier.size(40.dp),
+                                contentScale = ContentScale.Fit,
+                            )
+                        } else {
+                            Icon(
+                                imageVector = if (untrusted) Icons.Outlined.Warning else Icons.Outlined.Extension,
+                                contentDescription = null,
+                                tint = if (untrusted) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.size(28.dp),
+                            )
+                        }
                     }
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
