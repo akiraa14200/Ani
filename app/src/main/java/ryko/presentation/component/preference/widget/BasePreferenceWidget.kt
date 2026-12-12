@@ -51,8 +51,7 @@ internal fun BasePreferenceWidget(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 2.dp)
-            .clip(MaterialTheme.shapes.extraLarge)
+            .padding(horizontal = 16.dp, vertical = 16.dp)
             .highlightBackground(highlighted)
             .sizeIn(minHeight = minHeight)
             .clickable(enabled = onClick != null, onClick = { onClick?.invoke() }),
@@ -60,18 +59,18 @@ internal fun BasePreferenceWidget(
     ) {
         if (icon != null) {
             Box(
-                modifier = Modifier.padding(start = PrefsHorizontalPadding, end = 8.dp),
+                modifier = Modifier,
                 content = { icon() },
             )
         }
         Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(vertical = PrefsVerticalPadding),
+                .padding(vertical = 0.dp),
         ) {
             if (!title.isNullOrBlank()) {
                 Text(
-                    modifier = Modifier.padding(horizontal = PrefsHorizontalPadding),
+                    modifier = Modifier,
                     text = title,
                     overflow = TextOverflow.Ellipsis,
                     maxLines = 2,
@@ -83,7 +82,7 @@ internal fun BasePreferenceWidget(
         }
         if (widget != null) {
             Box(
-                modifier = Modifier.padding(end = PrefsHorizontalPadding),
+                modifier = Modifier,
                 content = { widget() },
             )
         }
