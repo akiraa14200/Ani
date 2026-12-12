@@ -9,6 +9,8 @@ object PreferenceKeys {
     const val lightTheme = "light_theme"
     const val darkTheme = "dark_theme"
     const val themeDarkAmoled = "pref_theme_dark_amoled_key"
+    const val rykoAccent = "ryko_accent"
+    const val rykoDynamicColors = "ryko_dynamic_colors"
 
     const val startingTab = "starting_tab"
 
