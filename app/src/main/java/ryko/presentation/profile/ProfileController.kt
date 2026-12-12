@@ -68,7 +68,7 @@ class ProfileController : BaseComposeController() {
                 Text(error ?: "Please try again.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Button(onClick = { refresh++ }) { Text("Retry") }
             }
-            else -> ProfilePage(profile!!, { router.pushController(SettingsMainController().withFadeTransaction()) }, { refresh++ })
+            else -> ProfilePage(profile!!, { router.pushController(SettingsMainController().withFadeTransaction()) }, { refresh++ }, { router.pushController(ryko.presentation.notifications.NotificationsController().withFadeTransaction()) })
         }
     }
 }
@@ -214,7 +214,7 @@ private fun GuestProfilePage(onConnect: () -> Unit) {
 }
 
 @Composable
-private fun ProfilePage(result: JsonObject, onSettings: () -> Unit, onRefresh: () -> Unit) {
+private fun ProfilePage(result: JsonObject, onSettings: () -> Unit, onRefresh: () -> Unit, onNotifications: () -> Unit) {
     val data = result["data"]?.jsonObject ?: result
     val viewer = data["Viewer"]?.jsonObject
     val name = viewer?.str("name") ?: "AniList user"
