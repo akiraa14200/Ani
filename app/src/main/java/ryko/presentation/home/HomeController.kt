@@ -973,25 +973,26 @@ private fun CatalogueDetail(
         }
 
         item(key = "detail-tabs-${media.id}") {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            SingleChoiceSegmentedButtonRow(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             ) {
-                CatalogueDetailTab.entries.forEach { tab ->
-                    val selected = selectedTab == tab
-                    Surface(
+                CatalogueDetailTab.entries.forEachIndexed { index, tab ->
+                    SegmentedButton(
+                        selected = selectedTab == tab,
                         onClick = { selectedTab = tab },
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(14.dp),
-                        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
-                        contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                    ) {
-                        Column(Modifier.padding(vertical = 12.dp, horizontal = 3.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            if (tab == CatalogueDetailTab.Overview) Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.size(18.dp))
-                            if (tab == CatalogueDetailTab.Cast) Icon(Icons.Default.People, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Text(tab.name, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 1)
-                        }
-                    }
+                        shape = SegmentedButtonDefaults.itemShape(
+                            index = index,
+                            count = CatalogueDetailTab.entries.size,
+                        ),
+                        label = {
+                            Text(
+                                tab.name,
+                                style = MaterialTheme.typography.labelMedium,
+                                maxLines = 1,
+                                fontWeight = if (selectedTab == tab) FontWeight.Bold else FontWeight.Medium,
+                            )
+                        },
+                    )
                 }
             }
         }
