@@ -6,6 +6,8 @@ import androidx.fragment.app.FragmentActivity
 import androidx.biometric.BiometricPrompt
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.tachiyomi.core.security.SecurityPreferences
+import eu.kanade.tachiyomi.core.storage.preference.collectAsState
+import androidx.compose.runtime.getValue
 import eu.kanade.tachiyomi.data.preference.PreferenceValues
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
 import eu.kanade.tachiyomi.ui.security.SecureActivityDelegate
@@ -34,6 +36,7 @@ object SettingsSecurityScreen : ComposableSettings() {
         val securityPreferences: SecurityPreferences by injectLazy()
         val preferences: PreferencesHelper by injectLazy()
         val authenticationSupported = context.isAuthenticationSupported()
+        val biometricsEnabled by securityPreferences.useBiometrics().collectAsState()
 
         val appLockItems = buildList {
             if (authenticationSupported) {
@@ -80,7 +83,7 @@ object SettingsSecurityScreen : ComposableSettings() {
                                 }
                             }
                             .toPersistentMap(),
-                        enabled = securityPreferences.useBiometrics().get(),
+                        enabled = biometricsEnabled,
                     ),
                 )
             }
