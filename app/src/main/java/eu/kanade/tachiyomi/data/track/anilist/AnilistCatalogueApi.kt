@@ -104,11 +104,51 @@ class AnilistCatalogueApi(client: OkHttpClient, private val json: Json) {
         response.data?.page?.media ?: throw IllegalStateException("AniList returned no media data")
     }
 
+
+    /** Character and voice actor credits for a single catalogue title. */
+    suspend fun getMediaCharacters(mediaId: Int): List<CatalogueCharacterEdge> = withIOContext {
+        val payload = buildJsonObject {
+            put("query", CHARACTER_QUERY)
+            putJsonObject("variables") { put("mediaId", mediaId) }
+        }
+        val response = catalogueClient.newCall(
+            POST(API_URL, body = payload.toString().toRequestBody(jsonMime)),
+        ).awaitSuccess().parseAs<CharacterResponse>()
+        response.errors?.takeIf { it.isNotEmpty() }?.let {
+            throw IllegalStateException(it.joinToString { error -> error.message })
+        }
+        response.data?.media?.characters?.edges ?: throw IllegalStateException("AniList returned no character data")
+    }
+
     private data class CachedDiscover(val savedAt: Long, val media: List<CatalogueManga>)
 
     companion object {
         private const val API_URL = "https://graphql.anilist.co/"
         private const val CACHE_TTL = 30 * 60 * 1000L
+
+
+        private val CHARACTER_QUERY = """
+            query RykoMediaCharacters($mediaId: Int!) {
+              Media(id: $mediaId) {
+                characters(page: 1, perPage: 30, sort: [ROLE, RELEVANCE, ID]) {
+                  edges {
+                    role
+                    node {
+                      id
+                      name { full }
+                      image { large }
+                    }
+                    voiceActors(language: JAPANESE, sort: [RELEVANCE, ID]) {
+                      id
+                      name { full }
+                      image { large }
+                      languageV2
+                    }
+                  }
+                }
+              }
+            }
+        """.trimIndent()
 
         private val CATALOGUE_QUERY = """
             query RykoMangaCatalogue(${'$'}page: Int!, ${'$'}search: String) {
@@ -291,3 +331,46 @@ private data class AiringScheduleData(
 
 @Serializable
 private data class AiringSchedulePage(val airingSchedules: List<AiringEpisode> = emptyList())
+
+@Serializable
+data class CatalogueCharacterEdge(
+    val role: String? = null,
+    val node: CatalogueCharacter,
+    val voiceActors: List<CatalogueVoiceActor> = emptyList(),
+)
+
+@Serializable
+data class CatalogueCharacter(
+    val id: Long,
+    val name: CataloguePersonName,
+    val image: CataloguePersonImage,
+)
+
+@Serializable
+data class CatalogueVoiceActor(
+    val id: Long,
+    val name: CataloguePersonName,
+    val image: CataloguePersonImage,
+    val languageV2: String? = null,
+)
+
+@Serializable
+data class CataloguePersonName(val full: String? = null)
+
+@Serializable
+data class CataloguePersonImage(val large: String? = null)
+
+@Serializable
+private data class CharacterResponse(
+    val data: CharacterData? = null,
+    val errors: List<GraphQlError>? = null,
+)
+
+@Serializable
+private data class CharacterData(val media: CharacterMedia? = null)
+
+@Serializable
+private data class CharacterMedia(val characters: CharacterConnection? = null)
+
+@Serializable
+private data class CharacterConnection(val edges: List<CatalogueCharacterEdge> = emptyList())
