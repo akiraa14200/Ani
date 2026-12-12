@@ -198,7 +198,7 @@ private fun MangaNotificationCard(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             AsyncImage(
-                model = manga.thumbnailUrl,
+                model = manga.thumbnail_url,
                 contentDescription = manga.title,
                 modifier = Modifier.size(62.dp, 86.dp).clip(RoundedCornerShape(14.dp)),
                 contentScale = ContentScale.Crop,
