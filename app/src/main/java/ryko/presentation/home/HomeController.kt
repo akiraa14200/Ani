@@ -185,6 +185,13 @@ class HomeController : BaseComposeController() {
                         }
                     }
                     androidx.compose.material3.FilledTonalIconButton(
+                        onClick = { feedStateFor(mode, animeFeedState, mangaFeedState).refreshToken++ },
+                        modifier = Modifier.size(48.dp),
+                        shape = RoundedCornerShape(18.dp),
+                    ) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Refresh catalogue")
+                    }
+                    androidx.compose.material3.FilledTonalIconButton(
                         onClick = { router.pushController(BrowseController().withFadeTransaction()) },
                         modifier = Modifier.size(48.dp),
                         shape = RoundedCornerShape(18.dp),
@@ -219,6 +226,12 @@ class HomeController : BaseComposeController() {
         }
     }
 }
+
+private fun feedStateFor(
+    mode: HomeMode,
+    animeState: HomeFeedState,
+    mangaState: HomeFeedState,
+): HomeFeedState = if (mode == HomeMode.Anime) animeState else mangaState
 
 private class HomeFeedState {
     var trending by mutableStateOf<List<CatalogueManga>>(emptyList())
@@ -300,19 +313,6 @@ private fun AniListHomeFeed(
         contentPadding = PaddingValues(top = 10.dp, bottom = 112.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
-        item(key = "refresh-$type") {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 18.dp),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (refreshing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                IconButton(onClick = { feedState.refreshToken++ }) {
-                    Icon(Icons.Default.Refresh, contentDescription = "Refresh catalogue")
-                }
-            }
-        }
-
         item(key = "hero-$type") {
             HomeHeroCarousel(
                 slides = slides,
