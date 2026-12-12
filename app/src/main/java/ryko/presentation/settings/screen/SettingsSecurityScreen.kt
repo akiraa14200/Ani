@@ -17,6 +17,7 @@ import eu.kanade.tachiyomi.util.system.AuthenticatorUtil.startAuthentication
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentMap
+import kotlinx.collections.immutable.toPersistentList
 import ryko.i18n.MR
 import ryko.presentation.component.preference.Preference
 import ryko.presentation.settings.ComposableSettings
