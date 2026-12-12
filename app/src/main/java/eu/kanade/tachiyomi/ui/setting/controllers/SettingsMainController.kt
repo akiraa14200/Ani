@@ -88,7 +88,7 @@ class SettingsMainController : SettingsLegacyController(), FloatingSearchInterfa
             onClick { navigateTo(SettingsTrackingController()) }
         }
         preference {
-            iconRes = R.drawable.ic_extension_24dp
+            iconRes = R.drawable.ic_extension_update_24dp
             iconTint = tintColor
             title = "Extensions"
             summary = "Install, update and manage manga sources"
