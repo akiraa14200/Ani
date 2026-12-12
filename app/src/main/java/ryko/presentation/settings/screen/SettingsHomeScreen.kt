@@ -54,7 +54,7 @@ import eu.kanade.tachiyomi.ui.setting.controllers.SettingsSecurityController
 import eu.kanade.tachiyomi.ui.setting.controllers.SettingsTrackingController
 import eu.kanade.tachiyomi.ui.setting.controllers.SettingsBrowseController
 import eu.kanade.tachiyomi.ui.setting.controllers.SettingsDataController
-import eu.kanade.tachiyomi.ui.source.BrowseController
+import ryko.presentation.extension.ExtensionManagerController
 import eu.kanade.tachiyomi.util.compose.LocalRouter
 import eu.kanade.tachiyomi.util.compose.currentOrThrow
 import eu.kanade.tachiyomi.util.view.withFadeTransaction
@@ -106,12 +106,7 @@ object SettingsHomeScreen : ComposableSettings() {
                 router.pushController(SettingsTrackingController().withFadeTransaction())
             },
             SettingsDestination("Extensions", "Install, update and manage manga sources", Icons.Outlined.Extension) {
-                router.pushController(
-                    BrowseController().apply {
-                        showingExtensions = true
-                        launchedFromSettings = true
-                    }.withFadeTransaction(),
-                )
+                router.pushController(ExtensionManagerController().withFadeTransaction())
             },
             SettingsDestination("Migration", "Move manga entries between sources", Icons.Outlined.SwapHoriz) {
                 router.pushController(eu.kanade.tachiyomi.ui.migration.MigrationController().withFadeTransaction())
