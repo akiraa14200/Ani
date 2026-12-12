@@ -329,6 +329,7 @@ class ExtensionBottomSheet @JvmOverloads constructor(context: Context, attrs: At
 
     private fun openDetails(extension: Extension.Installed) {
         val controller = ExtensionDetailsController(extension.pkgName)
+        this.controller.markExtensionDetailsOpened()
         this.controller.router.pushController(controller.withFadeTransaction())
     }
 
