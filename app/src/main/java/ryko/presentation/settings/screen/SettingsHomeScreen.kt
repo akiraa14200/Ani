@@ -23,6 +23,7 @@ import androidx.compose.material.icons.outlined.LibraryBooks
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.Sync
@@ -81,7 +82,7 @@ object SettingsHomeScreen : ComposableSettings() {
     override fun Content() {
         val router = LocalRouter.currentOrThrow
         val destinations = listOf(
-            SettingsDestination("General", "Language, startup and app behaviour", Icons.Outlined.Tune) {
+            SettingsDestination("General", "Language, startup and app behaviour", Icons.Outlined.Settings) {
                 router.pushController(SettingsGeneralController().withFadeTransaction())
             },
             SettingsDestination("Appearance", "Themes, layout and visual styles", Icons.Outlined.Palette) {
