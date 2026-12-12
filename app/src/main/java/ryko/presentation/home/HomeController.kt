@@ -96,6 +96,8 @@ import uy.kohesive.injekt.api.get
 import ryko.presentation.manga.components.MangaCover
 import ryko.presentation.components.RykoSectionHeader
 import ryko.presentation.components.RykoStatusPill
+import ryko.presentation.components.RykoOutlinedCard
+import ryko.presentation.components.RykoSectionDivider
 
 private enum class HomeMode { Anime, Manga }
 
@@ -1030,14 +1032,20 @@ private fun CatalogueDetail(
                 item(key = "detail-information-${media.id}") {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         RykoSectionHeader(title = "Information")
-                        Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
-                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                DetailInfoRow("Format", media.format?.replace('_', ' ') ?: "Unknown")
-                                DetailInfoRow("Status", media.status?.replace('_', ' ') ?: "Unknown")
-                                DetailInfoRow("Start year", media.startDate?.year?.toString() ?: "Unknown")
-                                DetailInfoRow(if (isManga) "Chapters" else "Episodes", (if (isManga) media.chapters else media.episodes)?.toString() ?: "Unknown")
-                                DetailInfoRow("Popularity", media.popularity?.toString() ?: "Unknown")
-                                if (media.genres.isNotEmpty()) DetailInfoRow("Genres", media.genres.joinToString(", "))
+                        RykoOutlinedCard(modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                                val details = buildList {
+                                    add("Format" to (media.format?.replace('_', ' ')?.replaceFirstChar { it.uppercase() } ?: "Unknown"))
+                                    add("Status" to (media.status?.replace('_', ' ')?.lowercase()?.replace('_', ' ')?.replaceFirstChar { it.uppercase() } ?: "Unknown"))
+                                    add("Start year" to (media.startDate?.year?.toString() ?: "Unknown"))
+                                    add((if (isManga) "Chapters" else "Episodes") to ((if (isManga) media.chapters else media.episodes)?.toString() ?: "Unknown"))
+                                    add("Popularity" to (media.popularity?.toString() ?: "Unknown"))
+                                    if (media.genres.isNotEmpty()) add("Genres" to media.genres.joinToString(", "))
+                                }
+                                details.forEachIndexed { index, detail ->
+                                    DetailInfoRow(detail.first, detail.second)
+                                    if (index != details.lastIndex) RykoSectionDivider()
+                                }
                             }
                         }
                     }
