@@ -963,7 +963,7 @@ private fun CatalogueDetail(
                 ) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Text("Episode ${media.nextAiringEpisode.episode} airs in ${media.nextAiringEpisode.timeUntilAiring / 86400}d ${(media.nextAiringEpisode.timeUntilAiring % 86400) / 3600}h", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                        Text("Episode ${media.nextAiringEpisode.episode} airs in ${((media.nextAiringEpisode.airingAt - System.currentTimeMillis() / 1000L).coerceAtLeast(0L) / 86400)}d ${(((media.nextAiringEpisode.airingAt - System.currentTimeMillis() / 1000L).coerceAtLeast(0L) % 86400) / 3600)}h", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
