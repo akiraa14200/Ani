@@ -287,6 +287,7 @@ data class CatalogueManga(
     val popularity: Int? = null,
     val startDate: CatalogueDate? = null,
     val genres: List<String> = emptyList(),
+    val nextAiringEpisode: CatalogueNextAiringEpisode? = null,
 )
 
 @Serializable
@@ -374,3 +375,9 @@ private data class CharacterMedia(val characters: CharacterConnection? = null)
 
 @Serializable
 private data class CharacterConnection(val edges: List<CatalogueCharacterEdge> = emptyList())
+
+@Serializable
+data class CatalogueNextAiringEpisode(
+    val airingAt: Long,
+    val episode: Int,
+)
