@@ -4,7 +4,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
+import eu.kanade.tachiyomi.data.preference.PreferenceKeys
+import eu.kanade.tachiyomi.util.compose.LocalRouter
+import eu.kanade.tachiyomi.util.compose.currentOrThrow
 import eu.kanade.tachiyomi.extension.ExtensionUpdateJob
+import eu.kanade.tachiyomi.ui.migration.MigrationController
 import eu.kanade.tachiyomi.ui.migration.MigrationController
 import eu.kanade.tachiyomi.util.view.withFadeTransaction
 import ryko.domain.ui.UiPreferences
@@ -24,6 +28,7 @@ object SettingsBrowseScreen : ComposableSettings() {
     @Composable
     override fun getPreferences(): List<Preference> {
         val context = LocalContext.current
+        val router = LocalRouter.currentOrThrow
         val preferences: PreferencesHelper by injectLazy()
         val uiPreferences: UiPreferences by injectLazy()
 
@@ -37,7 +42,7 @@ object SettingsBrowseScreen : ComposableSettings() {
                         subtitle = "Keep your catalogue focused on entries you have not added",
                     ),
                     Preference.PreferenceItem.SwitchPreference(
-                        pref = preferences.getBooleanPref(eu.kanade.tachiyomi.data.preference.PreferenceKeys.onlySearchPinned),
+                        pref = preferences.getBooleanPref(PreferenceKeys.onlySearchPinned),
                         title = "Only search pinned sources",
                         subtitle = "Limit global search to sources you have pinned",
                     ),
@@ -55,8 +60,7 @@ object SettingsBrowseScreen : ComposableSettings() {
                         title = "Source repositories",
                         subtitle = "Manage extension repository addresses",
                         onClick = {
-                            val router = (context as? androidx.appcompat.app.AppCompatActivity)
-                            // Repository management remains available through the existing source settings route.
+                            router.pushController(ExtensionRepoController().withFadeTransaction())
                         },
                     ),
                     Preference.PreferenceItem.SwitchPreference(
@@ -77,8 +81,7 @@ object SettingsBrowseScreen : ComposableSettings() {
                         title = "Source migration",
                         subtitle = "Move manga entries to another source",
                         onClick = {
-                            val intent = android.content.Intent(context, eu.kanade.tachiyomi.ui.main.MainActivity::class.java)
-                            context.startActivity(intent)
+                            router.pushController(MigrationController().withFadeTransaction())
                         },
                     ),
                     Preference.PreferenceItem.SwitchPreference(
@@ -96,7 +99,7 @@ object SettingsBrowseScreen : ComposableSettings() {
                 title = "NSFW sources",
                 preferenceItems = persistentListOf(
                     Preference.PreferenceItem.SwitchPreference(
-                        pref = preferences.showNsfwSource(),
+                        pref = preferences.getBooleanPref(PreferenceKeys.showNsfwSource),
                         title = "Show NSFW sources",
                         subtitle = "Requires an app restart to take effect",
                     ),
