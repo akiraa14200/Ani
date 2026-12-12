@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -50,22 +51,23 @@ internal fun BasePreferenceWidget(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 16.dp)
+            .clip(MaterialTheme.shapes.extraLarge)
+            .clickable(enabled = onClick != null, onClick = { onClick?.invoke() })
             .highlightBackground(highlighted)
-            .sizeIn(minHeight = minHeight)
-            .clickable(enabled = onClick != null, onClick = { onClick?.invoke() }),
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .sizeIn(minHeight = minHeight),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
             Box(
-                modifier = Modifier,
+                modifier = Modifier.padding(end = 12.dp),
                 content = { icon() },
             )
         }
         Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(vertical = 0.dp),
+                .padding(vertical = 2.dp),
         ) {
             if (!title.isNullOrBlank()) {
                 Text(
