@@ -823,95 +823,92 @@ private fun CatalogueDetail(
     ) {
         item(key = "detail-hero-${media.id}") {
             val background = MaterialTheme.colorScheme.background
-            Box(Modifier.fillMaxWidth().height(258.dp)) {
-                AsyncImage(
-                    model = media.bannerImage?.takeIf { it.isNotBlank() } ?: media.coverImage.large,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-                Box(
-                    Modifier.fillMaxSize().background(
-                        Brush.verticalGradient(
-                            0f to Color(0x18000000),
-                            0.42f to Color(0x33000000),
-                            0.72f to background.copy(alpha = 0.72f),
-                            1f to background,
+            Box(Modifier.fillMaxWidth().height(388.dp)) {
+                Box(Modifier.fillMaxWidth().height(258.dp).align(Alignment.TopCenter)) {
+                    AsyncImage(
+                        model = media.bannerImage?.takeIf { it.isNotBlank() } ?: media.coverImage.large,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    Box(
+                        Modifier.fillMaxSize().background(
+                            Brush.verticalGradient(
+                                0f to Color(0x18000000),
+                                0.38f to Color(0x33000000),
+                                0.70f to background.copy(alpha = 0.78f),
+                                1f to background,
+                            ),
                         ),
-                    ),
-                )
-                Row(
-                    Modifier.fillMaxWidth().align(Alignment.TopStart).statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    androidx.compose.material3.FilledTonalIconButton(
-                        onClick = onBack,
-                        colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Color(0x660D1117), contentColor = Color.White),
+                    )
+                    Row(
+                        Modifier.fillMaxWidth().align(Alignment.TopStart).statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         androidx.compose.material3.FilledTonalIconButton(
-                            onClick = { uriHandler.openUri(aniListUrl) },
+                            onClick = onBack,
                             colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Color(0x660D1117), contentColor = Color.White),
-                        ) { Icon(Icons.Default.FavoriteBorder, contentDescription = "Open favourites on AniList") }
-                        androidx.compose.material3.FilledTonalIconButton(
-                            onClick = {
-                                val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(android.content.Intent.EXTRA_TEXT, "$title\n$aniListUrl")
-                                }
-                                context.startActivity(android.content.Intent.createChooser(send, "Share title"))
-                            },
-                            colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Color(0x660D1117), contentColor = Color.White),
-                        ) { Icon(Icons.Default.Share, contentDescription = "Share title") }
+                        ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            androidx.compose.material3.FilledTonalIconButton(
+                                onClick = { uriHandler.openUri(aniListUrl) },
+                                colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Color(0x660D1117), contentColor = Color.White),
+                            ) { Icon(Icons.Default.FavoriteBorder, contentDescription = "Open favourites on AniList") }
+                            androidx.compose.material3.FilledTonalIconButton(
+                                onClick = {
+                                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(android.content.Intent.EXTRA_TEXT, "$title\n$aniListUrl")
+                                    }
+                                    context.startActivity(android.content.Intent.createChooser(send, "Share title"))
+                                },
+                                colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Color(0x660D1117), contentColor = Color.White),
+                            ) { Icon(Icons.Default.Share, contentDescription = "Share title") }
+                        }
                     }
-                }
-                if (!isManga) {
-                    Surface(
-                        modifier = Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 14.dp),
-                        shape = RoundedCornerShape(50),
-                        color = Color(0xB30D1117),
-                        contentColor = Color.White,
-                    ) {
-                        Row(Modifier.padding(horizontal = 13.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(17.dp))
-                            Text("Trailer", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                    if (!isManga) {
+                        Surface(
+                            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 14.dp),
+                            shape = RoundedCornerShape(50),
+                            color = Color(0xB30D1117),
+                            contentColor = Color.White,
+                        ) {
+                            Row(Modifier.padding(horizontal = 13.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(17.dp))
+                                Text("Trailer", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                            }
                         }
                     }
                 }
-            }
-        }
-
-        item(key = "detail-heading-${media.id}") {
-            Row(
-                modifier = Modifier.fillMaxWidth().offset(y = (-44).dp).padding(horizontal = 20.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                MangaCover(
-                    data = media.coverImage.large,
-                    modifier = Modifier.width(116.dp).height(174.dp),
-                    ratio = 2f / 3f,
-                    contentDescription = title,
-                    shape = RoundedCornerShape(20.dp),
-                )
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, maxLines = 4, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onBackground)
-                    Text(
-                        listOfNotNull(media.title.native, media.title.romaji).distinct().firstOrNull().orEmpty(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
+                Row(
+                    modifier = Modifier.fillMaxWidth().align(Alignment.BottomStart).padding(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    MangaCover(
+                        data = media.coverImage.large,
+                        modifier = Modifier.width(116.dp).height(174.dp),
+                        ratio = 2f / 3f,
+                        contentDescription = title,
+                        shape = RoundedCornerShape(20.dp),
                     )
-                    Text(metadata.filter { it.isNotBlank() }.take(3).joinToString("  ·  "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Icon(Icons.Default.Star, contentDescription = "AniList score", tint = Color(0xFFFFC34D))
-                        Text(media.averageScore?.let { "%.1f".format(it / 10f) } ?: "N/A", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
-                        Text("weighted", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Icon(Icons.Default.Info, contentDescription = "AniList score", modifier = Modifier.size(15.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, maxLines = 4, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onBackground)
+                        Text(
+                            listOfNotNull(media.title.native, media.title.romaji).distinct().firstOrNull().orEmpty(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(metadata.filter { it.isNotBlank() }.take(3).joinToString("  ·  "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Icon(Icons.Default.Star, contentDescription = "AniList score", tint = Color(0xFFFFC34D))
+                            Text(media.averageScore?.let { "%.1f".format(it / 10f) } ?: "N/A", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+                            Text("weighted", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(Icons.Default.Info, contentDescription = "AniList score", modifier = Modifier.size(15.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
             }
