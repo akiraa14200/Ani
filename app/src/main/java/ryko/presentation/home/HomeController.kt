@@ -1005,10 +1005,12 @@ private fun CatalogueDetail(
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                     ) {
                         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text("SYNOPSIS", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                                Icon(Icons.Default.Info, contentDescription = "Synopsis", tint = MaterialTheme.colorScheme.primary)
-                            }
+                            RykoSectionHeader(
+                                title = "Synopsis",
+                                trailingContent = {
+                                    Icon(Icons.Default.Info, contentDescription = "Synopsis", tint = MaterialTheme.colorScheme.primary)
+                                },
+                            )
                             Text(
                                 if (synopsis.isBlank()) "No synopsis available." else synopsis,
                                 style = MaterialTheme.typography.bodyLarge,
@@ -1026,10 +1028,7 @@ private fun CatalogueDetail(
                 }
                 item(key = "detail-information-${media.id}") {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Box(Modifier.width(4.dp).height(28.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
-                            Text("Information", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                        }
+                        RykoSectionHeader(title = "Information")
                         Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 DetailInfoRow("Format", media.format?.replace('_', ' ') ?: "Unknown")
