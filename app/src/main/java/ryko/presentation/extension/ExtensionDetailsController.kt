@@ -159,7 +159,7 @@ class ExtensionDetailsController(bundle: Bundle? = null) : BaseComposeController
                             ) {
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Text(source.name, style = MaterialTheme.typography.titleSmall)
-                                    Text("${source.lang} · ${source.baseUrl}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                                    Text(source.lang, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
                                     if (!languageEnabled) Text("Enable this language in Extension filters first.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
                                 }
                                 Switch(
