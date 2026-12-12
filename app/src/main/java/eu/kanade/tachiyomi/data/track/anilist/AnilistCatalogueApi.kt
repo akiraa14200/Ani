@@ -128,8 +128,8 @@ class AnilistCatalogueApi(client: OkHttpClient, private val json: Json) {
 
 
         private val CHARACTER_QUERY = """
-            query RykoMediaCharacters(${'
-              Media(id: ${'
+            query RykoMediaCharacters(${'$'}mediaId: Int!) {
+              Media(id: ${'$'}mediaId) {
                 characters(page: 1, perPage: 30, sort: [ROLE, RELEVANCE, ID]) {
                   edges {
                     role
@@ -626,7 +626,7 @@ private data class CharacterResponse(
 )
 
 @Serializable
-private data class CharacterData(val media: CharacterMedia? = null)
+private data class CharacterData(@kotlinx.serialization.SerialName("Media") val media: CharacterMedia? = null)
 
 @Serializable
 private data class CharacterMedia(val characters: CharacterConnection? = null)
