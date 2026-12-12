@@ -288,6 +288,7 @@ data class CatalogueManga(
     val startDate: CatalogueDate? = null,
     val genres: List<String> = emptyList(),
     val nextAiringEpisode: CatalogueNextAiringEpisode? = null,
+    val trailer: CatalogueTrailer? = null,
 )
 
 @Serializable
@@ -381,3 +382,6 @@ data class CatalogueNextAiringEpisode(
     val airingAt: Long,
     val episode: Int,
 )
+
+@Serializable
+data class CatalogueTrailer(val id: String? = null, val site: String? = null)
