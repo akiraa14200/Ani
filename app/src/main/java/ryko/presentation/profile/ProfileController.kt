@@ -248,7 +248,14 @@ private fun ProfilePage(result: JsonObject, onSettings: () -> Unit, onRefresh: (
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween) {
                 AsyncImage(avatar, "AniList avatar", Modifier.size(104.dp).clip(RoundedCornerShape(26.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentScale = ContentScale.Crop)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    IconButton(onClick = { uriHandler.openUri("https://anilist.co/notifications") }) { Icon(painterResource(R.drawable.ic_notifications_24dp), "Notifications") }
+                    IconButton(onClick = { uriHandler.openUri("https://anilist.co/notifications") }) { Icon(painterResource(R.drawable.ic_notifications_24dp), "AniList notifications") }
+                    IconButton(onClick = onNotifications) {
+                        Icon(
+                            painterResource(R.drawable.ic_notifications_24dp),
+                            contentDescription = "Ryko notifications",
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                     OutlinedButton(onClick = { uriHandler.openUri("https://anilist.co/settings") }) { Text("Edit profile") }
                 }
             }
