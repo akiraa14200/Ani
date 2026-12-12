@@ -94,6 +94,8 @@ import kotlinx.serialization.json.Json
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import ryko.presentation.manga.components.MangaCover
+import ryko.presentation.components.RykoSectionHeader
+import ryko.presentation.components.RykoStatusPill
 
 private enum class HomeMode { Anime, Manga }
 
@@ -420,19 +422,14 @@ private fun AiringScheduleSection(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 18.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("Anime Schedule", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                Text("Your releases, in real time", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
-                Text("7 DAYS", modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
-            }
-        }
+        RykoSectionHeader(
+            title = "Anime Schedule",
+            supportingText = "Your releases, in real time",
+            modifier = Modifier.padding(horizontal = 18.dp),
+            trailingContent = {
+                RykoStatusPill(label = "7 DAYS")
+            },
+        )
         LazyRow(
             contentPadding = PaddingValues(horizontal = 18.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -731,14 +728,13 @@ private fun HomePosterSection(
     onMediaClick: (CatalogueManga) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 18.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-            TextButton(onClick = onViewAll) { Text("View all") }
-        }
+        RykoSectionHeader(
+            title = title,
+            modifier = Modifier.padding(horizontal = 18.dp),
+            trailingContent = {
+                TextButton(onClick = onViewAll) { Text("View all") }
+            },
+        )
         LazyRow(
             contentPadding = PaddingValues(horizontal = 18.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
