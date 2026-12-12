@@ -9,10 +9,7 @@ import eu.kanade.tachiyomi.data.database.models.Category
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
 import ryko.domain.download.DownloadPreferences
 import ryko.domain.category.interactor.GetCategories
-import ryko.domain.base.BasePreferences
-import ryko.domain.base.BasePreferences
-import ryko.domain.download.DownloadPreferences
-import ryko.core.storage.preference.collectAsState
+import eu.kanade.tachiyomi.core.storage.preference.collectAsState
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentMap
 import ryko.i18n.MR
