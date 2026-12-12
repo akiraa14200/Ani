@@ -73,10 +73,10 @@ object SettingsGeneralScreen : ComposableSettings() {
         }.toSortedMap(compareBy<String> { if (it.isEmpty()) "" else languageEntriesSortKey(it) })
 
         val longTapRecents = BasePreferences.LongTapRecents.entries.associate {
-            it.name to context.getString(it.titleResId)
+            it to context.getString(it.titleResId)
         }
         val longTapBrowse = BasePreferences.LongTapBrowse.entries.associate {
-            it.name to context.getString(it.titleResId)
+            it to context.getString(it.titleResId)
         }
 
         return persistentListOf(
