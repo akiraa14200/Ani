@@ -1,6 +1,7 @@
 package ryko.build
 
-import com.android.build.api.dsl.CommonExtension
+import com.android.build.api.dsl.ApplicationExtension
+import com.android.build.api.dsl.LibraryExtension
 import org.gradle.accessors.dm.LibrariesForAndroidx
 import org.gradle.accessors.dm.LibrariesForCompose
 import org.gradle.accessors.dm.LibrariesForKotlinx
@@ -26,21 +27,7 @@ val Project.libs get() = the<LibrariesForLibs>()
 
 val Project.generatedBuildDir: File get() = project.layout.buildDirectory.asFile.get().resolve("generated/ryko")
 
-internal fun Project.configureAndroid(commonExtension: CommonExtension<*, *, *, *, *, *>) {
-    commonExtension.apply {
-        compileSdk = AndroidConfig.COMPILE_SDK
-        defaultConfig {
-            minSdk = AndroidConfig.MIN_SDK
-            ndk {
-                version = AndroidConfig.NDK
-            }
-        }
-        compileOptions {
-            sourceCompatibility = AndroidConfig.JavaVersion
-            targetCompatibility = AndroidConfig.JavaVersion
-            isCoreLibraryDesugaringEnabled = true
-        }
-    }
+private fun Project.configureAndroidTasks() {
     tasks.withType<KotlinCompile>().configureEach {
         compilerOptions {
             jvmTarget.set(JvmTarget.fromTarget(AndroidConfig.JavaVersion.toString()))
@@ -57,17 +44,46 @@ internal fun Project.configureAndroid(commonExtension: CommonExtension<*, *, *, 
     }
 }
 
-internal fun Project.configureCompose(commonExtension: CommonExtension<*, *, *, *, *, *>) {
+internal fun Project.configureAndroid(androidExtension: ApplicationExtension) {
+    androidExtension.apply {
+        compileSdk = AndroidConfig.COMPILE_SDK
+        defaultConfig {
+            minSdk = AndroidConfig.MIN_SDK
+            ndk {
+                version = AndroidConfig.NDK
+            }
+        }
+        compileOptions {
+            sourceCompatibility = AndroidConfig.JavaVersion
+            targetCompatibility = AndroidConfig.JavaVersion
+            isCoreLibraryDesugaringEnabled = true
+        }
+    }
+    configureAndroidTasks()
+}
+
+internal fun Project.configureAndroid(androidExtension: LibraryExtension) {
+    androidExtension.apply {
+        compileSdk = AndroidConfig.COMPILE_SDK
+        defaultConfig {
+            minSdk = AndroidConfig.MIN_SDK
+            ndk {
+                version = AndroidConfig.NDK
+            }
+        }
+        compileOptions {
+            sourceCompatibility = AndroidConfig.JavaVersion
+            targetCompatibility = AndroidConfig.JavaVersion
+            isCoreLibraryDesugaringEnabled = true
+        }
+    }
+    configureAndroidTasks()
+}
+
+private fun Project.configureComposeCompiler() {
     pluginManager.apply(kotlinx.plugins.compose.compiler.get().pluginId)
-
-    commonExtension.apply {
-        buildFeatures {
-            compose = true
-        }
-
-        dependencies {
-            "implementation"(platform(compose.bom))
-        }
+    dependencies {
+        "implementation"(platform(compose.bom))
     }
 
     extensions.configure<ComposeCompilerGradlePluginExtension> {
@@ -87,6 +103,20 @@ internal fun Project.configureCompose(commonExtension: CommonExtension<*, *, *, 
             rootBuildDir.resolve("compose-reports").resolve(relativePath).let(reportsDestination::set)
         }
     }
+}
+
+internal fun Project.configureCompose(androidExtension: ApplicationExtension) {
+    androidExtension.buildFeatures {
+        compose = true
+    }
+    configureComposeCompiler()
+}
+
+internal fun Project.configureCompose(androidExtension: LibraryExtension) {
+    androidExtension.buildFeatures {
+        compose = true
+    }
+    configureComposeCompiler()
 }
 
 internal fun Project.configureTest() {
