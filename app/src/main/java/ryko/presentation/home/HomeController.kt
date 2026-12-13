@@ -700,13 +700,18 @@ private fun HomeHeroCarousel(
     )
     val selectedIndex = pagerState.currentPage % slides.size
 
-    // Advance after three seconds of inactivity. A manual swipe takes priority;
-    // the timer waits until the pager is idle before moving to the next slide.
+    // Keep the existing dwell time; only make the page transition slower and smoother.
     LaunchedEffect(pagerState, slides.size) {
         while (true) {
             delay(3_000)
             if (!pagerState.isScrollInProgress) {
-                pagerState.animateScrollToPage(pagerState.currentPage + 1)
+                pagerState.animateScrollToPage(
+                    page = pagerState.currentPage + 1,
+                    animationSpec = androidx.compose.animation.core.tween(
+                        durationMillis = 850,
+                        easing = androidx.compose.animation.core.FastOutSlowInEasing,
+                    ),
+                )
             }
         }
     }
@@ -716,7 +721,7 @@ private fun HomeHeroCarousel(
             state = pagerState,
             contentPadding = PaddingValues(horizontal = 46.dp),
             pageSpacing = (-28).dp,
-            modifier = Modifier.fillMaxWidth().height(252.dp),
+            modifier = Modifier.fillMaxWidth().height(274.dp),
         ) { page ->
             val item = slides[page % slides.size]
             val pageOffset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
@@ -727,7 +732,7 @@ private fun HomeHeroCarousel(
                 onClick = { onSlideClick(item.id) },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(236.dp)
+                    .height(256.dp)
                     .graphicsLayer {
                         val scale = 1f - (distance * 0.28f)
                         scaleX = scale
@@ -785,18 +790,29 @@ private fun HomeHeroCarousel(
             }
         }
 
-        Surface(
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-            shape = RoundedCornerShape(50),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        Row(
+            modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = "${selectedIndex + 1} / ${slides.size}",
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
+            slides.indices.forEach { index ->
+                val selected = index == selectedIndex
+                val dotWidth by animateDpAsState(
+                    targetValue = if (selected) 18.dp else 6.dp,
+                    animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
+                    label = "carousel-dot-width",
+                )
+                Box(
+                    Modifier
+                        .width(dotWidth)
+                        .height(6.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (selected) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
+                        ),
+                )
+            }
         }
     }
 }
