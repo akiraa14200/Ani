@@ -383,6 +383,7 @@ private data class JikanEpisodesResponse(
 
 @Serializable
 private data class JikanPagination(
+    @SerialName("last_visible_page") val lastVisiblePage: Int = 1,
     @SerialName("has_next_page") val hasNextPage: Boolean = false,
 )
 
