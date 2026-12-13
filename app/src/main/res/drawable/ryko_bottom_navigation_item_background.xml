@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_checked="true">
+        <inset
+            android:insetLeft="10dp"
+            android:insetTop="8dp"
+            android:insetRight="10dp"
+            android:insetBottom="28dp">
+            <shape android:shape="rectangle">
+                <solid android:color="?attr/colorSecondaryContainer" />
+                <corners android:radius="18dp" />
+            </shape>
+        </inset>
+    </item>
+    <item>
+        <color android:color="@android:color/transparent" />
+    </item>
+</selector>
