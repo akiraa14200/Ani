@@ -1,6 +1,6 @@
 plugins {
     kotlin("multiplatform")
-    alias(androidx.plugins.android.multiplatform.library)
+    id("com.android.kotlin.multiplatform.library")
     alias(kotlinx.plugins.serialization)
     alias(libs.plugins.sqldelight)
 }
