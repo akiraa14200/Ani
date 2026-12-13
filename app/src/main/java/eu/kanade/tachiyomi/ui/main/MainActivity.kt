@@ -176,7 +176,8 @@ open class MainActivity : BaseActivity<MainActivityBinding>() {
     private val getRecents: GetRecents by injectLazy()
 
     private val hideBottomNav
-        get() = router.backstackSize > 1 && router.backstack[1].controller !is DialogController
+        get() = router.backstackSize > 1 &&
+            router.backstack.drop(1).any { it.controller !is DialogController }
     private val hideAppBar
         get() = router.isCompose
 
@@ -541,22 +542,6 @@ open class MainActivity : BaseActivity<MainActivityBinding>() {
 
         nav.setOnItemSelectedListener { item ->
             val id = item.itemId
-            // Give the selected Material navigation icon a restrained expressive spring-like spin.
-            nav.getItemView(id)?.let { itemView ->
-                (itemView as? ViewGroup)?.getChildAt(0)?.let { iconView ->
-                    iconView.animate().cancel()
-                    iconView.rotation = 0f
-                    iconView.scaleX = 0.88f
-                    iconView.scaleY = 0.88f
-                    iconView.animate()
-                        .rotationBy(360f)
-                        .scaleX(1f)
-                        .scaleY(1f)
-                        .setDuration(420)
-                        .setInterpolator(DecelerateInterpolator())
-                        .start()
-                }
-            }
             val currentController = router.backstack.lastOrNull()?.controller
             if (!continueSwitchingTabs && currentController is BottomNavBarInterface) {
                 if (!currentController.canChangeTabs {
@@ -1227,12 +1212,20 @@ open class MainActivity : BaseActivity<MainActivityBinding>() {
 
     protected open fun backPress() {
         val controller = router.backstack.lastOrNull()?.controller
-        if (if (router.backstackSize == 1) controller?.handleBack() != true else !router.handleBack()) {
-            if (preferences.backReturnsToStart().get() && this !is SearchActivity &&
-                startingTab() != nav.selectedItemId
-            ) {
-                goToStartingTab()
-            }
+
+        // Let the visible controller consume Back first (for example, dismissing
+        // an expanded selection mode). Otherwise always pop the visible screen.
+        if (controller?.handleBack() == true) return
+
+        if (router.backstackSize > 1) {
+            router.popController()
+            return
+        }
+
+        if (preferences.backReturnsToStart().get() && this !is SearchActivity &&
+            startingTab() != nav.selectedItemId
+        ) {
+            goToStartingTab()
         }
     }
 
