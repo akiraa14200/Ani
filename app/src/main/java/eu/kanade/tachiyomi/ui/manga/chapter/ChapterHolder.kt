@@ -3,6 +3,8 @@ package eu.kanade.tachiyomi.ui.manga.chapter
 import android.animation.AnimatorSet
 import android.animation.ObjectAnimator
 import android.content.res.ColorStateList
+import android.graphics.drawable.GradientDrawable
+import android.view.ViewGroup
 import android.view.View
 import androidx.core.animation.doOnEnd
 import androidx.core.animation.doOnStart
@@ -40,6 +42,7 @@ class ChapterHolder(
     fun bind(item: ChapterItem, manga: Manga) {
         val chapter = item.chapter
         val isLocked = item.isLocked
+        applyGroupedContainer()
         itemView.transitionName = "details chapter ${chapter.id ?: 0L} transition"
         binding.chapterTitle.text =
             chapter.preferredChapterName(itemView.context, manga, adapter.preferences)
@@ -98,6 +101,43 @@ class ChapterHolder(
         }
     }
 
+    /**
+     * Makes consecutive chapter rows read as one grouped Material container.
+     * Only the first and last visible chapter rows receive the outer corners;
+     * swipe layers, download controls and their existing listeners stay intact.
+     */
+    private fun applyGroupedContainer() {
+        val position = flexibleAdapterPosition
+        val previousIsChapter = position > 0 && adapter.getItem(position - 1) is ChapterItem
+        val nextIsChapter = position >= 0 && position < adapter.itemCount - 1 &&
+            adapter.getItem(position + 1) is ChapterItem
+        val isFirst = !previousIsChapter
+        val isLast = !nextIsChapter
+        val density = itemView.resources.displayMetrics.density
+        val outerRadius = 18f * density
+        val innerRadius = 6f * density
+
+        binding.frontView.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadii = floatArrayOf(
+                if (isFirst) outerRadius else innerRadius,
+                if (isFirst) outerRadius else innerRadius,
+                if (isFirst) outerRadius else innerRadius,
+                if (isFirst) outerRadius else innerRadius,
+                if (isLast) outerRadius else innerRadius,
+                if (isLast) outerRadius else innerRadius,
+                if (isLast) outerRadius else innerRadius,
+                if (isLast) outerRadius else innerRadius,
+            )
+            setColor(itemView.context.getResourceColor(R.attr.colorSurfaceVariant))
+        }
+
+        binding.frontView.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            topMargin = if (isFirst) 4.dpToPx else 0
+            bottomMargin = if (isLast) 4.dpToPx else 0
+        }
+        binding.chapterDivider.isVisible = !isLast
+    }
     private fun showSlideAnimation() {
         val slide = 100f.dpToPx
         val animatorSet = AnimatorSet()
