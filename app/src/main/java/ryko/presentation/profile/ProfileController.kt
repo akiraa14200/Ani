@@ -60,9 +60,10 @@ class ProfileController : BaseComposeController() {
 
         when {
             loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            !anilist.isLogged -> GuestProfilePage {
-                router.pushController(SettingsMainController().withFadeTransaction())
-            }
+            !anilist.isLogged -> GuestProfilePage(
+                onConnect = { router.pushController(SettingsMainController().withFadeTransaction()) },
+                onNotifications = { router.pushController(ryko.presentation.notifications.NotificationsController().withFadeTransaction()) },
+            )
             profile == null -> Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("Couldn't load your AniList profile", style = MaterialTheme.typography.titleLarge)
                 Text(error ?: "Please try again.", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -101,8 +102,9 @@ private fun ProfileSectionSelector(
 }
 
 @Composable
-private fun GuestProfilePage(onConnect: () -> Unit) {
+private fun GuestProfilePage(onConnect: () -> Unit, onNotifications: () -> Unit) {
     var section by remember { mutableStateOf("Overview") }
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
     LazyColumn(
         Modifier.fillMaxSize().statusBarsPadding(),
         contentPadding = PaddingValues(bottom = 28.dp),
@@ -121,12 +123,18 @@ private fun GuestProfilePage(onConnect: () -> Unit) {
                         ),
                     ),
                 )
-                IconButton(
-                    onClick = onConnect,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(14.dp)
-                        .clip(CircleShape).background(MaterialTheme.colorScheme.surface.copy(alpha = .85f)),
+                Row(
+                    Modifier.align(Alignment.TopEnd).padding(14.dp)
+                        .clip(CircleShape).background(MaterialTheme.colorScheme.surface.copy(alpha = .92f))
+                        .padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(painterResource(R.drawable.ic_settings_24dp), "Tracking settings")
+                    IconButton(onClick = onNotifications) {
+                        Icon(painterResource(R.drawable.ic_notifications_24dp), "Ryko notifications", tint = MaterialTheme.colorScheme.onSurface)
+                    }
+                    IconButton(onClick = onConnect) {
+                        Icon(painterResource(R.drawable.ic_settings_24dp), "Tracking settings", tint = MaterialTheme.colorScheme.onSurface)
+                    }
                 }
             }
         }
@@ -211,6 +219,7 @@ private fun GuestProfilePage(onConnect: () -> Unit) {
             }
         }
     }
+    }
 }
 
 @Composable
@@ -233,14 +242,25 @@ private fun ProfilePage(result: JsonObject, onSettings: () -> Unit, onRefresh: (
     val rotation by animateFloatAsState(if (gear) 90f else 0f, tween(320), label = "settings-gear")
     LaunchedEffect(gear) { if (gear) { delay(340); gear = false } }
 
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item {
             Box(Modifier.fillMaxWidth().height(190.dp)) {
                 if (!banner.isNullOrBlank()) AsyncImage(banner, "AniList banner", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 else Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.surfaceContainerHigh))))
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.Transparent, androidx.compose.ui.graphics.Color(0x99000000)))))
-                IconButton(onClick = { gear = true; scope.launch { delay(180); onSettings() } }, modifier = Modifier.align(Alignment.TopEnd).padding(14.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface.copy(alpha = .85f))) {
-                    Icon(painterResource(R.drawable.ic_settings_24dp), "Settings", Modifier.rotate(rotation))
+                Row(
+                    Modifier.align(Alignment.TopEnd).padding(14.dp)
+                        .clip(CircleShape).background(MaterialTheme.colorScheme.surface.copy(alpha = .92f))
+                        .padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(onClick = onNotifications) {
+                        Icon(painterResource(R.drawable.ic_notifications_24dp), "Ryko notifications", tint = MaterialTheme.colorScheme.onSurface)
+                    }
+                    IconButton(onClick = { gear = true; scope.launch { delay(180); onSettings() } }) {
+                        Icon(painterResource(R.drawable.ic_settings_24dp), "Settings", Modifier.rotate(rotation), tint = MaterialTheme.colorScheme.onSurface)
+                    }
                 }
             }
         }
@@ -296,6 +316,7 @@ private fun ProfilePage(result: JsonObject, onSettings: () -> Unit, onRefresh: (
         }
         if (section == "Activity") item { ActivitySection(data["activityPage"]?.jsonObject?.get("activities")?.jsonArray) }
         item { Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.End) { TextButton(onClick = onRefresh) { Text("Refresh profile") } } }
+    }
     }
 }
 
