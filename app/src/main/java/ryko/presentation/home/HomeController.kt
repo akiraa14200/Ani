@@ -56,6 +56,9 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
@@ -77,6 +80,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -85,6 +90,9 @@ import eu.kanade.tachiyomi.data.track.anilist.AnilistCatalogueApi
 import eu.kanade.tachiyomi.data.track.anilist.CatalogueManga
 import eu.kanade.tachiyomi.data.track.anilist.CatalogueCharacterEdge
 import eu.kanade.tachiyomi.data.track.anilist.AiringEpisode
+import eu.kanade.tachiyomi.data.track.anilist.AniListTokenStore
+import eu.kanade.tachiyomi.data.track.anilist.JikanAnimeEpisode
+import eu.kanade.tachiyomi.data.track.anilist.dto.ALOAuth
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.ui.base.controller.BaseComposeController
 import eu.kanade.tachiyomi.ui.manga.MangaDetailsController
@@ -98,6 +106,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.decodeFromString
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import ryko.presentation.manga.components.MangaCover
@@ -857,6 +866,19 @@ private fun CatalogueDetail(
     var cast by remember(media.id) { mutableStateOf<List<CatalogueCharacterEdge>>(emptyList()) }
     var castLoading by remember(media.id) { mutableStateOf(false) }
     var castError by remember(media.id) { mutableStateOf<String?>(null) }
+    var animeEpisodes by remember(media.id) { mutableStateOf<List<JikanAnimeEpisode>>(emptyList()) }
+    var episodesLoading by remember(media.id) { mutableStateOf(false) }
+    var episodesError by remember(media.id) { mutableStateOf<String?>(null) }
+    var episodesPage by remember(media.id) { mutableStateOf(1) }
+    var episodesHasNextPage by remember(media.id) { mutableStateOf(false) }
+    var anilistProgress by remember(media.id) { mutableStateOf<Int?>(null) }
+    var progressLoading by remember(media.id) { mutableStateOf(false) }
+    var progressError by remember(media.id) { mutableStateOf<String?>(null) }
+    val accessToken = remember(context) {
+        AniListTokenStore.read(context)?.let { stored ->
+            runCatching { Injekt.get<Json>().decodeFromString<ALOAuth>(stored).accessToken }.getOrNull()
+        }
+    }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
@@ -878,6 +900,41 @@ private fun CatalogueDetail(
                 .onSuccess { cast = it }
                 .onFailure { castError = it.message ?: "Unable to load cast" }
             castLoading = false
+        }
+    }
+
+    LaunchedEffect(media.id, selectedTab) {
+        if (selectedTab == CatalogueDetailTab.Chapters && !isManga) {
+            if (animeEpisodes.isEmpty() && !episodesLoading && episodesError == null) {
+                val malId = media.idMal
+                if (malId == null) {
+                    episodesError = "AniList does not have a MyAnimeList ID for this title, so episode metadata cannot be matched safely."
+                } else {
+                    episodesLoading = true
+                    runCatching { catalogueApi.getAnimeEpisodes(malId, page = 1) }
+                        .onSuccess {
+                            animeEpisodes = it.episodes
+                            episodesPage = 1
+                            episodesHasNextPage = it.hasNextPage
+                        }
+                        .onFailure { episodesError = it.message ?: "Unable to load episode metadata from Jikan." }
+                    episodesLoading = false
+                }
+            }
+            if (anilistProgress == null && !progressLoading && progressError == null) {
+                if (accessToken.isNullOrBlank()) {
+                    progressError = "Connect your AniList account to sync watched episodes."
+                } else {
+                    progressLoading = true
+                    runCatching { catalogueApi.getAnimeListProgress(media.id.toInt(), accessToken) }
+                        .onSuccess { progress ->
+                            anilistProgress = progress
+                            if (progress == null) progressError = "Add this anime to your AniList list before syncing episode progress."
+                        }
+                        .onFailure { progressError = it.message ?: "Unable to read AniList progress." }
+                    progressLoading = false
+                }
+            }
         }
     }
 
@@ -1048,18 +1105,10 @@ private fun CatalogueDetail(
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                CatalogueDetailTab.entries.forEach { tab ->
-                    val corner by animateDpAsState(
-                        targetValue = if (selectedTab == tab) 24.dp else 14.dp,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioNoBouncy,
-                            stiffness = Spring.StiffnessMedium,
-                        ),
-                        label = "detailTabShape",
-                    )
+                CatalogueDetailTab.entries.forEachIndexed { index, tab ->
                     val label = when (tab) {
                         CatalogueDetailTab.Overview -> "Overview"
                         CatalogueDetailTab.Cast -> "Cast"
@@ -1067,22 +1116,17 @@ private fun CatalogueDetail(
                         CatalogueDetailTab.Status -> "Status"
                         CatalogueDetailTab.Social -> "Social"
                     }
-                    Surface(
-                        onClick = { selectedTab = tab },
-                        modifier = Modifier,
-                        shape = RoundedCornerShape(corner),
-                        color = if (selectedTab == tab) MaterialTheme.colorScheme.secondaryContainer
-                            else MaterialTheme.colorScheme.surfaceContainerLow,
-                        contentColor = if (selectedTab == tab) MaterialTheme.colorScheme.onSecondaryContainer
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                    ToggleButton(
+                        checked = selectedTab == tab,
+                        onCheckedChange = { selectedTab = tab },
+                        shapes = when (index) {
+                            0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                            CatalogueDetailTab.entries.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                        },
+                        modifier = Modifier.semantics { role = Role.RadioButton },
                     ) {
-                        Text(
-                            label,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                            style = MaterialTheme.typography.labelLarge,
-                            maxLines = 1,
-                            fontWeight = if (selectedTab == tab) FontWeight.Bold else FontWeight.Medium,
-                        )
+                        Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
                     }
                 }
             }
@@ -1179,42 +1223,193 @@ private fun CatalogueDetail(
                 }
             }
             CatalogueDetailTab.Chapters -> {
-                item(key = "detail-chapters-${media.id}") {
-                    Surface(
-                        Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                        shape = RoundedCornerShape(22.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    ) {
-                        Column(
-                            Modifier.fillMaxWidth().padding(20.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                if (isManga) {
+                    item(key = "detail-chapters-${media.id}") {
+                        Surface(
+                            Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                            shape = RoundedCornerShape(22.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
                         ) {
-                            Text(
-                                if (isManga) "Read chapters" else "Episode information",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Text(
-                                if (isManga) {
-                                    "Find this title across your installed manga extensions and open its chapter list."
-                                } else {
-                                    "Total episodes: ${media.episodes?.toString() ?: "Not announced"}"
-                                },
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                            if (isManga) {
+                            Column(
+                                Modifier.fillMaxWidth().padding(20.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Text("Read chapters", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                Text(
+                                    "Find this title across your installed manga extensions and open its chapter list.",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
                                 Button(onClick = onRead, modifier = Modifier.fillMaxWidth()) {
                                     Icon(Icons.Default.BookmarkBorder, contentDescription = null)
                                     Spacer(Modifier.width(8.dp))
                                     Text("Find chapters")
                                 }
-                            } else {
+                            }
+                        }
+                    }
+                } else {
+                    item(key = "detail-episode-header-${media.id}") {
+                        Column(
+                            Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text("Episodes", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        "${animeEpisodes.size}${if (media.episodes != null) " / ${media.episodes}" else ""} episodes loaded",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                if (progressLoading) CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                                else anilistProgress?.let { progress ->
+                                    RykoStatusPill(label = "$progress WATCHED")
+                                }
+                            }
+                            if (episodesError != null) {
+                                Text(episodesError.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                                if (media.idMal != null) {
+                                    TextButton(
+                                        onClick = {
+                                            episodesError = null
+                                            episodesLoading = true
+                                            scope.launch {
+                                                runCatching { catalogueApi.getAnimeEpisodes(media.idMal, page = 1) }
+                                                    .onSuccess { animeEpisodes = it.episodes; episodesPage = 1; episodesHasNextPage = it.hasNextPage }
+                                                    .onFailure { episodesError = it.message ?: "Unable to load episode metadata." }
+                                                episodesLoading = false
+                                            }
+                                        },
+                                    ) { Text("Retry episode metadata") }
+                                }
+                            }
+                            if (progressError != null) {
+                                Text(progressError.orEmpty(), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                                 OutlinedButton(
                                     onClick = { uriHandler.openUri(aniListUrl) },
                                     modifier = Modifier.fillMaxWidth(),
-                                ) { Text("View episode details on AniList") }
+                                ) { Text("Open this title on AniList") }
                             }
+                            if (episodesLoading && animeEpisodes.isEmpty()) {
+                                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                            }
+                        }
+                    }
+                    items(animeEpisodes, key = { it.number }) { episode ->
+                        val watched = anilistProgress?.let { episode.number <= it } == true
+                        Card(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                            shape = RoundedCornerShape(22.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.Top,
+                            ) {
+                                AsyncImage(
+                                    model = media.coverImage.large,
+                                    contentDescription = "$title artwork",
+                                    modifier = Modifier.width(88.dp).height(126.dp).clip(RoundedCornerShape(14.dp)),
+                                    contentScale = ContentScale.Crop,
+                                )
+                                Column(
+                                    Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Text("EPISODE ${episode.number}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        episode.title.ifBlank { "Episode ${episode.number}" },
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 3,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    val airedDate = episode.aired?.substringBefore("T")?.takeIf { it.isNotBlank() } ?: "Air date unavailable"
+                                    val scoreText = episode.score?.takeIf { it > 0.0 }?.let { "★ ${String.format(Locale.US, "%.2f", it)}" }
+                                    Text(
+                                        listOfNotNull(airedDate, scoreText, if (episode.filler) "Filler" else null, if (episode.recap) "Recap" else null).joinToString("  ·  "),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    episode.synopsis?.takeIf { it.isNotBlank() }?.let { synopsisText ->
+                                        Text(
+                                            synopsisText,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 3,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    if (accessToken != null) {
+                                        FilledTonalButton(
+                                            onClick = {
+                                                scope.launch {
+                                                    progressLoading = true
+                                                    progressError = null
+                                                    runCatching {
+                                                        catalogueApi.syncAnimeEpisodeProgress(media.id.toInt(), episode.number, accessToken)
+                                                    }.onSuccess { anilistProgress = it }
+                                                        .onFailure { progressError = it.message ?: "AniList sync failed." }
+                                                    progressLoading = false
+                                                }
+                                            },
+                                            enabled = !watched && !progressLoading,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        ) {
+                                            Text(if (watched) "Watched on AniList" else "Mark watched")
+                                        }
+                                    } else {
+                                        Text("Connect AniList to track this episode.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (episodesLoading && animeEpisodes.isNotEmpty()) {
+                        item(key = "detail-episodes-loading-${media.id}") {
+                            Box(Modifier.fillMaxWidth().padding(18.dp), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                            }
+                        }
+                    }
+                    if (episodesHasNextPage && !episodesLoading) {
+                        item(key = "detail-episodes-more-${media.id}") {
+                            OutlinedButton(
+                                onClick = {
+                                    val nextPage = episodesPage + 1
+                                    episodesLoading = true
+                                    scope.launch {
+                                        val malId = media.idMal
+                                        if (malId != null) {
+                                            runCatching { catalogueApi.getAnimeEpisodes(malId, page = nextPage) }
+                                                .onSuccess {
+                                                    animeEpisodes = animeEpisodes + it.episodes
+                                                    episodesPage = nextPage
+                                                    episodesHasNextPage = it.hasNextPage
+                                                }
+                                                .onFailure { episodesError = it.message ?: "Unable to load more episodes." }
+                                        }
+                                        episodesLoading = false
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                            ) { Text("Load more episodes") }
+                        }
+                    }
+                    if (!episodesLoading && animeEpisodes.isEmpty() && episodesError == null) {
+                        item(key = "detail-episodes-empty-${media.id}") {
+                            Text(
+                                "No episode metadata is available from Jikan for this title.",
+                                modifier = Modifier.padding(horizontal = 20.dp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
                 }

@@ -11,13 +11,20 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 
 /** Public AniList GraphQL catalogue access; browsing works before account linking. */
@@ -27,6 +34,13 @@ class AnilistCatalogueApi(client: OkHttpClient, private val json: Json) {
         .readTimeout(20, TimeUnit.SECONDS)
         .callTimeout(25, TimeUnit.SECONDS)
         .rateLimit(permits = 85, period = 1, unit = TimeUnit.MINUTES)
+        .build()
+
+    private val jikanClient = client.newBuilder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(20, TimeUnit.SECONDS)
+        .callTimeout(25, TimeUnit.SECONDS)
+        .rateLimit(permits = 2, period = 1, unit = TimeUnit.SECONDS)
         .build()
 
     private val cache = ConcurrentHashMap<String, CachedDiscover>()
@@ -104,6 +118,95 @@ class AnilistCatalogueApi(client: OkHttpClient, private val json: Json) {
         response.data?.page?.media ?: throw IllegalStateException("AniList returned no media data")
     }
 
+
+    /** Loads a paginated episode catalogue from Jikan using the AniList-linked MAL ID. */
+    suspend fun getAnimeEpisodes(malId: Int, page: Int = 1): JikanEpisodesPage = withIOContext {
+        require(malId > 0) { "A valid MyAnimeList ID is required." }
+        val request = Request.Builder()
+            .url("https://api.jikan.moe/v4/anime/$malId/episodes?page=$page")
+            .get()
+            .build()
+        val response = jikanClient.newCall(request).awaitSuccess().parseAs<JikanEpisodesResponse>()
+        JikanEpisodesPage(
+            episodes = response.data,
+            hasNextPage = response.pagination?.hasNextPage == true,
+        )
+    }
+
+    /** Returns the signed-in viewer's current anime progress, or null if the title is not on their list. */
+    suspend fun getAnimeListProgress(mediaId: Int, accessToken: String): Int? =
+        getAnimeListEntry(mediaId, accessToken)?.second
+
+    /** Advances AniList progress to at least the selected episode; never silently moves progress backwards. */
+    suspend fun syncAnimeEpisodeProgress(mediaId: Int, episode: Int, accessToken: String): Int = withIOContext {
+        require(episode > 0) { "Episode number must be positive." }
+        val entry = getAnimeListEntry(mediaId, accessToken)
+            ?: throw IllegalStateException("Add this anime to your AniList list before syncing episode progress.")
+        val targetProgress = maxOf(entry.second, episode)
+        if (targetProgress == entry.second) return@withIOContext targetProgress
+
+        val payload = buildJsonObject {
+            put(
+                "query",
+                """
+                mutation RykoUpdateAnimeProgress($entryId: Int!, $progress: Int!) {
+                  SaveMediaListEntry(id: $entryId, progress: $progress) { id progress }
+                }
+                """.trimIndent(),
+            )
+            putJsonObject("variables") {
+                put("entryId", entry.first.toInt())
+                put("progress", targetProgress)
+            }
+        }
+        val response = authenticatedClient(accessToken)
+            .newCall(POST(API_URL, body = payload.toString().toRequestBody(jsonMime)))
+            .awaitSuccess()
+            .parseAs<JsonObject>()
+        response["errors"]?.let { errors ->
+            if (errors !is JsonNull) throw IllegalStateException("AniList could not update episode progress.")
+        }
+        response["data"]?.jsonObject
+            ?.get("SaveMediaListEntry")?.jsonObject
+            ?.get("progress")?.jsonPrimitive?.intOrNull
+            ?: throw IllegalStateException("AniList did not confirm the updated episode progress.")
+    }
+
+    private suspend fun getAnimeListEntry(mediaId: Int, accessToken: String): Pair<Long, Int>? = withIOContext {
+        val payload = buildJsonObject {
+            put(
+                "query",
+                """
+                query RykoAnimeProgress($mediaId: Int!) {
+                  MediaList(mediaId: $mediaId) { id progress }
+                }
+                """.trimIndent(),
+            )
+            putJsonObject("variables") { put("mediaId", mediaId) }
+        }
+        val response = authenticatedClient(accessToken)
+            .newCall(POST(API_URL, body = payload.toString().toRequestBody(jsonMime)))
+            .awaitSuccess()
+            .parseAs<JsonObject>()
+        response["errors"]?.let { errors ->
+            if (errors !is JsonNull) throw IllegalStateException("Unable to read AniList episode progress.")
+        }
+        val entry = response["data"]?.jsonObject
+            ?.get("MediaList")?.takeUnless { it is JsonNull }?.jsonObject
+            ?: return@withIOContext null
+        val id = entry["id"]?.jsonPrimitive?.longOrNull ?: return@withIOContext null
+        val progress = entry["progress"]?.jsonPrimitive?.intOrNull ?: 0
+        id to progress
+    }
+
+    private fun authenticatedClient(accessToken: String): OkHttpClient =
+        catalogueClient.newBuilder().addInterceptor { chain ->
+            chain.proceed(
+                chain.request().newBuilder()
+                    .header("Authorization", "Bearer $accessToken")
+                    .build(),
+            )
+        }.build()
 
     /** Character and voice actor credits for a single catalogue title. */
     suspend fun getMediaCharacters(mediaId: Int): List<CatalogueCharacterEdge> = withIOContext {
@@ -234,6 +337,35 @@ class AnilistCatalogueApi(client: OkHttpClient, private val json: Json) {
 data class CataloguePage(val media: List<CatalogueManga>, val hasNextPage: Boolean)
 
 @Serializable
+private data class JikanEpisodesResponse(
+    val data: List<JikanAnimeEpisode> = emptyList(),
+    val pagination: JikanPagination? = null,
+)
+
+@Serializable
+private data class JikanPagination(
+    @SerialName("has_next_page") val hasNextPage: Boolean = false,
+)
+
+@Serializable
+data class JikanAnimeEpisode(
+    @SerialName("mal_id") val number: Int,
+    val title: String,
+    @SerialName("title_japanese") val titleJapanese: String? = null,
+    @SerialName("title_romanji") val titleRomanji: String? = null,
+    val aired: String? = null,
+    val score: Double? = null,
+    val filler: Boolean = false,
+    val recap: Boolean = false,
+    val synopsis: String? = null,
+)
+
+data class JikanEpisodesPage(
+    val episodes: List<JikanAnimeEpisode>,
+    val hasNextPage: Boolean,
+)
+
+@Serializable
 private data class CatalogueResponse(
     val data: CatalogueData? = null,
     val errors: List<GraphQlError>? = null,
@@ -275,6 +407,7 @@ private data class CataloguePageInfo(val hasNextPage: Boolean = false)
 @Serializable
 data class CatalogueManga(
     val id: Long,
+    val idMal: Int? = null,
     val title: CatalogueTitle,
     val coverImage: CatalogueCover,
     val bannerImage: String? = null,
