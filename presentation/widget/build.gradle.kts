@@ -3,7 +3,6 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 plugins {
     id("ryko.android.library")
     id("ryko.android.library.compose")
-    kotlin("android")
 }
 
 android {
