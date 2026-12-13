@@ -34,6 +34,7 @@ open class BaseChapterHolder(
                 val context = downloadButton.context
                 val builder = MaterialAlertDialogBuilder(context)
                     .setTitle(chapter.chapter.name)
+                    .setCancelable(true)
 
                 when (chapterStatus) {
                     Download.State.QUEUE -> {
