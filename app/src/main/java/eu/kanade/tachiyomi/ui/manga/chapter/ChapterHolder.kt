@@ -4,6 +4,8 @@ import android.animation.AnimatorSet
 import android.animation.ObjectAnimator
 import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
+import android.graphics.drawable.StateListDrawable
 import android.view.ViewGroup
 import android.view.View
 import androidx.core.animation.doOnEnd
@@ -118,20 +120,34 @@ class ChapterHolder(
         val outerRadius = 18f * density
         val innerRadius = 6f * density
 
-        binding.frontView.background = GradientDrawable().apply {
+        val cornerRadii = floatArrayOf(
+            if (isFirst) outerRadius else innerRadius,
+            if (isFirst) outerRadius else innerRadius,
+            if (isFirst) outerRadius else innerRadius,
+            if (isFirst) outerRadius else innerRadius,
+            if (isLast) outerRadius else innerRadius,
+            if (isLast) outerRadius else innerRadius,
+            if (isLast) outerRadius else innerRadius,
+            if (isLast) outerRadius else innerRadius,
+        )
+        fun rowShape(color: Int) = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadii = floatArrayOf(
-                if (isFirst) outerRadius else innerRadius,
-                if (isFirst) outerRadius else innerRadius,
-                if (isFirst) outerRadius else innerRadius,
-                if (isFirst) outerRadius else innerRadius,
-                if (isLast) outerRadius else innerRadius,
-                if (isLast) outerRadius else innerRadius,
-                if (isLast) outerRadius else innerRadius,
-                if (isLast) outerRadius else innerRadius,
-            )
-            setColor(itemView.context.getResourceColor(R.attr.colorSurfaceVariant))
+            this.cornerRadii = cornerRadii
+            setColor(color)
         }
+        val selectedColor = itemView.context.getResourceColor(R.attr.colorSecondaryContainer)
+        val rowStates = StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_selected), rowShape(selectedColor))
+            addState(intArrayOf(android.R.attr.state_activated), rowShape(selectedColor))
+            addState(intArrayOf(), rowShape(itemView.context.getResourceColor(R.attr.colorSurfaceVariant)))
+        }
+        binding.frontView.isSelected = itemView.isSelected
+        binding.frontView.isActivated = itemView.isActivated
+        binding.frontView.background = RippleDrawable(
+            ColorStateList.valueOf(itemView.context.getResourceColor(R.attr.colorControlHighlight)),
+            rowStates,
+            null,
+        )
 
         binding.frontView.updateLayoutParams<ViewGroup.MarginLayoutParams> {
             topMargin = if (isFirst) 4.dpToPx else 0
