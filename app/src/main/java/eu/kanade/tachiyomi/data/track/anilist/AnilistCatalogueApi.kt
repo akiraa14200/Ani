@@ -41,7 +41,7 @@ class AnilistCatalogueApi(client: OkHttpClient, private val json: Json) {
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         .callTimeout(25, TimeUnit.SECONDS)
-        .rateLimit(permits = 2, period = 1, unit = TimeUnit.SECONDS)
+        .rateLimit(permits = 1, period = 1, unit = TimeUnit.SECONDS)
         .build()
 
     private val cache = ConcurrentHashMap<String, CachedDiscover>()
