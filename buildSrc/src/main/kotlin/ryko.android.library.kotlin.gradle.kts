@@ -1,6 +1,5 @@
-// Android-only modules use the Kotlin Android plugin; KMP modules use
-// ryko.android.library directly and apply Kotlin Multiplatform separately.
+// Android-only modules use AGP 9 built-in Kotlin support.
+// KMP modules apply com.android.kotlin.multiplatform.library directly.
 plugins {
     id("ryko.android.library")
-    id("org.jetbrains.kotlin.android")
 }

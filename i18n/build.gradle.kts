@@ -2,13 +2,23 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 import ryko.build.generatedBuildDir
 
 plugins {
-    id("ryko.android.library")
     kotlin("multiplatform")
+    id("com.android.kotlin.multiplatform.library")
     alias(libs.plugins.moko)
 }
 
 kotlin {
-    androidTarget()
+    android {
+        namespace = "ryko.i18n"
+        compileSdk = AndroidConfig.COMPILE_SDK
+        minSdk = AndroidConfig.MIN_SDK
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        }
+        androidResources {
+            enable = true
+        }
+    }
 //    iosX64()
 //    iosArm64()
 //    iosSimulatorArm64()
@@ -31,15 +41,13 @@ kotlin {
 
 val generatedAndroidResourceDir = generatedBuildDir.resolve("android/res")
 
-android {
-    namespace = "ryko.i18n"
-
-    sourceSets {
-        val main by getting
-        main.res.srcDirs(
-            "src/commonMain/resources",
-            generatedAndroidResourceDir,
-        )
+// Keep Moko's shared resource inputs and generated locale resources in the
+// single Android-KMP variant. AGP 9 uses the variant source API instead of
+// the legacy Android sourceSets DSL.
+androidComponents {
+    onVariants { variant ->
+        variant.sources.res?.addStaticSourceDirectory("src/commonMain/resources")
+        variant.sources.res?.addStaticSourceDirectory(generatedAndroidResourceDir.absolutePath)
     }
 }
 
@@ -48,10 +56,10 @@ multiplatformResources {
 }
 
 tasks {
-   val localesConfigTask = project.registerLocalesConfigTask(generatedAndroidResourceDir)
-   preBuild {
-       dependsOn(localesConfigTask)
-   }
+    val localesConfigTask = project.registerLocalesConfigTask(generatedAndroidResourceDir)
+    preBuild {
+        dependsOn(localesConfigTask)
+    }
 
     withType<KotlinCompile> {
         compilerOptions.freeCompilerArgs.addAll(

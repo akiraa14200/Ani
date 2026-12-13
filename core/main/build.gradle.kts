@@ -1,16 +1,20 @@
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
-    id("ryko.android.library")
     kotlin("multiplatform")
+    id("com.android.kotlin.multiplatform.library")
     alias(kotlinx.plugins.serialization)
 }
 
 kotlin {
-    androidTarget()
-    // iosX64()
-    // iosArm64()
-    // iosSimulatorArm64()
+    android {
+        namespace = "ryko.core.main"
+        compileSdk = AndroidConfig.COMPILE_SDK
+        minSdk = AndroidConfig.MIN_SDK
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        }
+    }
     sourceSets {
         commonMain {
             dependencies {
@@ -58,10 +62,6 @@ kotlin {
         //     }
         // }
     }
-}
-
-android {
-    namespace = "ryko.core.main"
 }
 
 tasks {
