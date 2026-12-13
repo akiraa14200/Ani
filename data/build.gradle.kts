@@ -1,12 +1,16 @@
 plugins {
-    id("ryko.android.library")
     kotlin("multiplatform")
+    alias(androidx.plugins.android.multiplatform.library)
     alias(kotlinx.plugins.serialization)
     alias(libs.plugins.sqldelight)
 }
 
 kotlin {
-    androidTarget()
+    android {
+        namespace = "ryko.data"
+        compileSdk = AndroidConfig.COMPILE_SDK
+        minSdk = AndroidConfig.MIN_SDK
+    }
     sourceSets {
         val commonMain by getting {
             dependencies {
@@ -23,9 +27,6 @@ kotlin {
     }
 }
 
-android {
-    namespace = "ryko.data"
-}
 
 sqldelight {
     databases {
