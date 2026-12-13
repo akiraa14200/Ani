@@ -924,7 +924,7 @@ private fun CatalogueDetail(
                             episodesPage = 1
                             episodesHasNextPage = it.hasNextPage
                         }
-                        .onFailure { episodesError = it.message ?: "Unable to load episode metadata from Jikan." }
+                        .onFailure { episodesError = it.message ?: "Unable to load episode metadata from the Jikan-compatible source." }
                     episodesLoading = false
                 }
             }
@@ -1376,7 +1376,7 @@ private fun CatalogueDetail(
                                         episodeDetail?.let { detail ->
                                             detail.duration?.let { duration ->
                                                 Text(
-                                                    "Runtime: ${duration / 60} min",
+                                                    "Runtime: $duration",
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 )
@@ -1454,7 +1454,7 @@ private fun CatalogueDetail(
                     if (!episodesLoading && animeEpisodes.isEmpty() && episodesError == null) {
                         item(key = "detail-episodes-empty-${media.id}") {
                             Text(
-                                "No episode metadata is available from Jikan for this title.",
+                                "No episode metadata is available from the episode metadata source for this title.",
                                 modifier = Modifier.padding(horizontal = 20.dp),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

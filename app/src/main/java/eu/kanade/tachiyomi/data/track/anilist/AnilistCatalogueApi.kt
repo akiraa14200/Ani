@@ -120,29 +120,33 @@ class AnilistCatalogueApi(client: OkHttpClient, private val json: Json) {
     }
 
 
-    /** Loads a paginated episode catalogue from Jikan using the AniList-linked MAL ID. */
+    /**
+     * Loads episodes from jikan-edge, the maintained Jikan-compatible API hosted from
+     * https://github.com/LucasHenriqueDiniz/jikan-edge. The original public api.jikan.moe
+     * service was discontinued in October 2026.
+     */
     suspend fun getAnimeEpisodes(malId: Int, page: Int = 1): JikanEpisodesPage = withIOContext {
-        require(malId > 0) { "A valid MyAnimeList ID is required." }
+        require(malId > 0 && page > 0) { "Valid anime and page IDs are required." }
         val request = Request.Builder()
-            .url("https://api.jikan.moe/v4/anime/$malId/episodes?page=$page")
+            .url("$JIKAN_EDGE_API_URL/anime/$malId/episodes?page=$page")
             .get()
             .build()
-        val response = jikanClient.newCall(request).awaitSuccess().parseAs<JikanEpisodesResponse>()
+        val response = jikanClient.newCall(request).awaitSuccess().parseAs<JikanEdgeEpisodesResponse>()
         JikanEpisodesPage(
             episodes = response.data,
-            hasNextPage = response.pagination?.hasNextPage == true,
+            hasNextPage = response.meta?.pagination?.hasNextPage == true,
         )
     }
 
-    /** Loads runtime and synopsis from Jikan's per-episode details endpoint. */
+    /** Loads runtime and synopsis from jikan-edge's individual episode route. */
     suspend fun getAnimeEpisodeDetails(malId: Int, episodeNumber: Int): JikanAnimeEpisodeDetails = withIOContext {
         require(malId > 0 && episodeNumber > 0) { "Valid anime and episode IDs are required." }
         val request = Request.Builder()
-            .url("https://api.jikan.moe/v4/anime/" + malId + "/episodes/" + episodeNumber)
+            .url("$JIKAN_EDGE_API_URL/anime/$malId/episodes/$episodeNumber")
             .get()
             .build()
         jikanClient.newCall(request).awaitSuccess()
-            .parseAs<JikanEpisodeDetailsResponse>()
+            .parseAs<JikanEdgeEpisodeDetailsResponse>()
             .data
     }
     /** Returns the signed-in viewer's current anime progress, or null if the title is not on their list. */
@@ -264,6 +268,7 @@ class AnilistCatalogueApi(client: OkHttpClient, private val json: Json) {
 
     companion object {
         private const val API_URL = "https://graphql.anilist.co/"
+        private const val JIKAN_EDGE_API_URL = "https://jikan.lucashdo.com/v1"
         private const val CACHE_TTL = 30 * 60 * 1000L
 
 
@@ -374,47 +379,47 @@ class AnilistCatalogueApi(client: OkHttpClient, private val json: Json) {
 data class CataloguePage(val media: List<CatalogueManga>, val hasNextPage: Boolean)
 
 @Serializable
-private data class JikanEpisodesResponse(
+private data class JikanEdgeEpisodesResponse(
     val data: List<JikanAnimeEpisode> = emptyList(),
-    val pagination: JikanPagination? = null,
+    val meta: JikanEdgeMeta? = null,
 )
 
 @Serializable
-private data class JikanPagination(
-    @SerialName("last_visible_page") val lastVisiblePage: Int = 1,
-    @SerialName("has_next_page") val hasNextPage: Boolean = false,
-)
-
-@Serializable
-data class JikanAnimeEpisode(
-    @SerialName("mal_id") val number: Int,
-    val url: String? = null,
-    val title: String,
-    @SerialName("title_japanese") val titleJapanese: String? = null,
-    @SerialName("title_romanji") val titleRomanji: String? = null,
-    val aired: String? = null,
-    val score: Double? = null,
-    val filler: Boolean = false,
-    val recap: Boolean = false,
-    @SerialName("forum_url") val forumUrl: String? = null,
-)
-
-@Serializable
-private data class JikanEpisodeDetailsResponse(
+private data class JikanEdgeEpisodeDetailsResponse(
     val data: JikanAnimeEpisodeDetails,
 )
 
 @Serializable
-data class JikanAnimeEpisodeDetails(
-    @SerialName("mal_id") val number: Int,
+private data class JikanEdgeMeta(
+    val pagination: JikanEdgePagination? = null,
+)
+
+@Serializable
+private data class JikanEdgePagination(
+    val hasNextPage: Boolean = false,
+)
+
+@Serializable
+data class JikanAnimeEpisode(
+    val number: Int,
     val url: String? = null,
     val title: String,
-    @SerialName("title_japanese") val titleJapanese: String? = null,
-    @SerialName("title_romanji") val titleRomanji: String? = null,
-    val duration: Int? = null,
+    val titleJapanese: String? = null,
     val aired: String? = null,
+    val score: Double? = null,
+    val forumReplies: Int? = null,
     val filler: Boolean = false,
     val recap: Boolean = false,
+)
+
+@Serializable
+data class JikanAnimeEpisodeDetails(
+    val malId: Int,
+    val episode: Int,
+    val title: String? = null,
+    val titleAlternative: String? = null,
+    val duration: String? = null,
+    val aired: String? = null,
     val synopsis: String? = null,
 )
 
