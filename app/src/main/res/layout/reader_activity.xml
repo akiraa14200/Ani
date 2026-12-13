@@ -46,6 +46,8 @@
 
     <FrameLayout
         android:id="@+id/app_bar"
+        android:background="?attr/colorSurface"
+        android:elevation="4dp"
         tools:background="?attr/colorSurface"
         android:layout_width="match_parent"
         android:visibility="gone"
