@@ -26,7 +26,7 @@ class ChapterGroupDecoration(
         style = Paint.Style.FILL
     }
     private val dividerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getResourceColor(R.attr.colorOutlineVariant)
+        color = context.getResourceColor(R.color.divider)
         strokeWidth = 1.dpToPx.toFloat()
     }
 
