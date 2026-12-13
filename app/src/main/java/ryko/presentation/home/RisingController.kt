@@ -279,7 +279,7 @@ internal fun RisingHomeSection(
         } else {
             androidx.compose.foundation.lazy.LazyRow(
                 contentPadding = PaddingValues(start = 10.dp, end = 18.dp, top = 0.dp, bottom = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                horizontalArrangement = Arrangement.spacedBy(1.dp),
             ) {
                 itemsIndexed(media.take(30), key = { _, item -> item.id }) { index, item ->
                     // The outer item reserves room for the numeral to protrude beyond
