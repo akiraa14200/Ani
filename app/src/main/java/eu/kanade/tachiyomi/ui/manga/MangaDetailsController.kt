@@ -255,11 +255,14 @@ class MangaDetailsController :
         setTabletMode(view)
         setRecycler(view)
         ViewCompat.setOnApplyWindowInsetsListener(binding.fab) { view, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val systemBarsBottom = maxOf(
+                insets.getInsets(WindowInsetsCompat.Type.systemBars()).bottom,
+                activityBinding?.bottomNav?.takeIf { it.isVisible }?.height ?: 0,
+            )
 
             view.updateLayoutParams {
                 if (this is CoordinatorLayout.LayoutParams) {
-                    bottomMargin = systemBars.bottom + 16.dpToPx
+                    bottomMargin = systemBarsBottom + 16.dpToPx
                 }
             }
 
@@ -582,9 +585,16 @@ class MangaDetailsController :
 
     private fun setInsets(insets: WindowInsetsCompat, appbarHeight: Int, offset: Int) {
         val systemInsets = insets.ignoredSystemInsets
+        // Keep the final chapter rows and fast scroller clear of both the gesture
+        // navigation area and the app navigation bar when that bar is visible.
+        val bottomNavigationInset = maxOf(
+            systemInsets.bottom,
+            insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom,
+            activityBinding?.bottomNav?.takeIf { it.isVisible }?.height ?: 0,
+        )
         val fabPadding = 72.dpToPx // FAB height (56dp) + margin (16dp)
-        binding.recycler.updatePaddingRelative(bottom = systemInsets.bottom + fabPadding)
-        binding.tabletRecycler.updatePaddingRelative(bottom = systemInsets.bottom)
+        binding.recycler.updatePaddingRelative(bottom = bottomNavigationInset + fabPadding)
+        binding.tabletRecycler.updatePaddingRelative(bottom = bottomNavigationInset)
         val tHeight = toolbarHeight.takeIf { it ?: 0 > 0 } ?: appbarHeight
         headerHeight = tHeight + systemInsets.top
         if (chapterListOnly) {
@@ -601,7 +611,7 @@ class MangaDetailsController :
         getHeader()?.setTopHeight(headerHeight)
         binding.fastScroller.updateLayoutParams<ViewGroup.MarginLayoutParams> {
             topMargin = headerHeight
-            bottomMargin = systemInsets.bottom
+            bottomMargin = bottomNavigationInset
         }
         binding.fastScroller.scrollOffset = headerHeight
     }
