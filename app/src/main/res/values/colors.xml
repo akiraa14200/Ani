@@ -201,8 +201,6 @@
     <color name="rippleColorDoki">#1FEABD62</color>
     <color name="backgroundDoki">#040716</color>
     <!-- Ryko Material 3 Expressive surfaces -->
-    <color name="ryko_m3_surface_container_low">#F3F4E9</color>
-    <color name="ryko_m3_surface_container_low_amoled">#080A06</color>
     <!-- RykoTheme light Material 3 palette mirrored for legacy Views -->
     <color name="ryko_m3_primary">#4C662B</color><color name="ryko_m3_on_primary">#FFFFFF</color>
     <color name="ryko_m3_primary_container">#CDEDA3</color>
