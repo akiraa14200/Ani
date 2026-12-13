@@ -108,3 +108,10 @@
 # Firebase
 -keep class com.google.firebase.installations.** { *; }
 -keep interface com.google.firebase.installations.** { *; }
+
+# WorkManager loads its generated Room database implementation reflectively during
+# AndroidX Startup. Keep the generated implementation and its no-argument constructor
+# in minified release builds.
+-keep class androidx.work.impl.WorkDatabase_Impl {
+    <init>();
+}
