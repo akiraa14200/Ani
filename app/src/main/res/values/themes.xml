@@ -15,23 +15,26 @@
         <item name="shapeAppearanceSmallComponent">@style/ShapeAppearance.Ryko.Small</item>
         <item name="shapeAppearanceMediumComponent">@style/ShapeAppearance.Ryko.Medium</item>
         <item name="shapeAppearanceLargeComponent">@style/ShapeAppearance.Ryko.Large</item>
-        <item name="colorPrimary">@color/primaryTachiyomi</item>
+        <item name="colorPrimary">@color/ryko_m3_primary</item>
         <item name="colorPrimaryInverse">@color/primaryInverseTachiyomi</item>
-        <item name="colorPrimaryVariant">@color/primaryVariantTachiyomi</item>
-        <item name="colorSurface">@color/background</item> //old colorSecondary
-        <item name="colorSurfaceVariant">?colorPrimaryVariant</item> //old colorSecondary
-        <item name="colorOnSurface">@color/colorOnSurface</item> //old colorOnSecondary
-        <item name="colorSecondary">@color/secondaryTachiyomi</item> //colorAccent
-        <item name="colorOnSecondary">@color/md_white_1000</item>
-        <item name="colorOnPrimary">@color/onPrimaryTachiyomi</item>
+        <item name="colorPrimaryVariant">@color/ryko_m3_surface_container</item>
+        <item name="colorSurface">@color/ryko_m3_surface</item>
+        <item name="colorSurfaceVariant">@color/ryko_m3_surface_variant</item>
+        <item name="colorOnSurface">@color/ryko_m3_on_surface</item>
+        <item name="colorSecondary">@color/ryko_m3_secondary</item>
+        <item name="colorOnSecondary">@color/ryko_m3_on_secondary</item>
+        <item name="colorOnPrimary">@color/ryko_m3_on_primary</item>
         <item name="colorSecondaryVariant">@color/secondaryVariantTachiyomi</item> // much darker / lighter version of colorSecondary
-        <item name="colorPrimaryContainer">@color/primary_container</item>
-        <item name="colorSecondaryContainer">@color/secondary_container</item>
-        <item name="colorSurfaceContainer">?colorPrimaryVariant</item>
+        <item name="colorPrimaryContainer">@color/ryko_m3_primary_container</item>
+        <item name="colorSecondaryContainer">@color/ryko_m3_secondary_container</item>
+        <item name="colorSurfaceContainer">@color/ryko_m3_surface_container</item>
         <!-- Keep View-based list containers aligned with Ryko preference surfaces. -->
         <item name="colorSurfaceContainerLow">@color/ryko_m3_surface_container_low</item>
-        <item name="background">@color/background</item>
-        <item name="colorOnBackground">@color/colorOnBackground</item>
+        <item name="colorSurfaceContainerHigh">@color/ryko_m3_surface_container_high</item>
+        <item name="colorSurfaceContainerHighest">@color/ryko_m3_surface_container_highest</item>
+        <item name="colorOutlineVariant">@color/ryko_m3_outline_variant</item>
+        <item name="background">@color/ryko_m3_background</item>
+        <item name="colorOnBackground">@color/ryko_m3_on_background</item>
         <item name="colorBackgroundFloating">?colorSurface</item>
 
         <item name="colorTertiary">@color/download_badge</item>
@@ -73,9 +76,11 @@
         <item name="actionBarTheme">@style/Theme.ActionBar.DayNight</item>
         <item name="preferenceTheme">@style/Tachiyomi.PreferenceTheme</item>
         <item name="materialAlertDialogTheme">@style/Theme.Widget.Ryko.AlertDialog</item>
+        <item name="popupMenuStyle">@style/Widget.Ryko.PopupMenu</item>
+        <item name="actionOverflowMenuStyle">@style/Widget.Ryko.PopupMenu</item>
 
         <!-- Custom Attributes-->
-        <item name="actionBarTintColor">?attr/colorOnBackground</item>
+        <item name="actionBarTintColor">?attr/colorOnSurface</item>
         <item name="tabBarIconColor">?attr/colorSecondary</item>
         <item name="tabBarIconInactive">@color/colorPrimaryInactive</item>
         <item name="android:statusBarColor">@color/status_bar</item>
@@ -92,6 +97,11 @@
 
     <style name="ThemeOverlay.Tachiyomi.Amoled" parent="">
         <item name="colorSurfaceContainerLow">@color/ryko_m3_surface_container_low_amoled</item>
+        <item name="colorSurface">@color/ryko_m3_surface_amoled</item>
+        <item name="background">@color/ryko_m3_background_amoled</item>
+        <item name="colorSurfaceContainer">@color/ryko_m3_surface_container_low_amoled</item>
+        <item name="colorSurfaceContainerHigh">@color/ryko_m3_surface_container_high_amoled</item>
+        <item name="colorSurfaceContainerHighest">@color/ryko_m3_surface_container_highest_amoled</item>
         <item name="colorSurface">@color/md_black_1000</item>
         <item name="colorPrimaryVariant">@color/md_black_1000</item>
         <item name="background">@color/md_black_1000</item>

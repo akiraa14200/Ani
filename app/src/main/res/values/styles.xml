@@ -70,12 +70,12 @@
         <item name="android:layout_margin">@dimen/fab_margin</item>
         <item name="android:scaleType">fitCenter</item>
         <item name="layout_anchorGravity">bottom|right|end</item>
-        <item name="tint">?attr/colorOnSecondary</item>
-        <item name="backgroundTint">?attr/colorSecondary</item>
-        <item name="android:tint">?attr/colorOnSecondary</item>
-        <item name="iconTint">?attr/colorOnSecondary</item>
+        <item name="tint">?attr/colorOnPrimary</item>
+        <item name="backgroundTint">?attr/colorPrimary</item>
+        <item name="android:tint">?attr/colorOnPrimary</item>
+        <item name="iconTint">?attr/colorOnPrimary</item>
         <item name="textAllCaps">false</item>
-        <item name="android:textColor">?attr/colorOnSecondary</item>
+        <item name="android:textColor">?attr/colorOnPrimary</item>
     </style>
 
     <style name="Widget.Tachiyomi.ActionMode" parent="Widget.Material3.ActionMode">
@@ -204,6 +204,15 @@
         <item name="android:textColorHint">@color/material_on_background_disabled</item>
     </style>
 
+    <style name="ThemeOverlay.Ryko.PopupMenu" parent="ThemeOverlay.Material3.PopupMenu">
+        <item name="colorSurface">@color/ryko_m3_surface_container_high</item>
+        <item name="colorOnSurface">@color/ryko_m3_on_surface</item>
+    </style>
+
+    <style name="Widget.Ryko.PopupMenu" parent="Widget.Material3.PopupMenu">
+        <item name="android:popupBackground">?attr/colorSurfaceContainerHigh</item>
+    </style>
+
     <style name="Theme.Widget.Ryko.AlertDialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
         <item name="alertDialogStyle">@style/Widget.Ryko.AlertDialog</item>
         <item name="elevationOverlayEnabled">true</item>
@@ -211,7 +220,7 @@
     </style>
 
     <style name="Widget.Ryko.AlertDialog" parent="MaterialAlertDialog.Material3">
-        <item name="backgroundTint">?attr/colorSurface</item>
+        <item name="backgroundTint">?attr/colorSurfaceContainerHigh</item>
     </style>
 
     <!--=================-->

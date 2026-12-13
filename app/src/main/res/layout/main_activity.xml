@@ -42,6 +42,7 @@
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
             app:titleTextColor="?actionBarTintColor"
+            app:popupTheme="@style/ThemeOverlay.Ryko.PopupMenu"
             android:layout_height="?mainActionBarSize"
             android:translationZ="5dp"
             android:outlineProvider="none"

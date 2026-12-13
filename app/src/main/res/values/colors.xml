@@ -203,4 +203,21 @@
     <!-- Ryko Material 3 Expressive surfaces -->
     <color name="ryko_m3_surface_container_low">#F3F4E9</color>
     <color name="ryko_m3_surface_container_low_amoled">#080A06</color>
+    <!-- RykoTheme light Material 3 palette mirrored for legacy Views -->
+    <color name="ryko_m3_primary">#4C662B</color><color name="ryko_m3_on_primary">#FFFFFF</color>
+    <color name="ryko_m3_primary_container">#CDEDA3</color>
+    <color name="ryko_m3_secondary">#586249</color><color name="ryko_m3_on_secondary">#FFFFFF</color>
+    <color name="ryko_m3_secondary_container">#DCE7C8</color>
+    <color name="ryko_m3_background">#F9FAEF</color><color name="ryko_m3_surface">#F9FAEF</color>
+    <color name="ryko_m3_on_surface">#1A1C16</color><color name="ryko_m3_on_background">#1A1C16</color>
+    <color name="ryko_m3_surface_variant">#E1E4D5</color>
+    <color name="ryko_m3_surface_container_low">#F3F4E9</color>
+    <color name="ryko_m3_surface_container">#EEEFE3</color>
+    <color name="ryko_m3_surface_container_high">#E8E9DE</color>
+    <color name="ryko_m3_surface_container_highest">#E2E3D8</color>
+    <color name="ryko_m3_outline_variant">#C5C8BA</color>
+    <color name="ryko_m3_surface_container_low_amoled">#080A06</color>
+    <color name="ryko_m3_surface_container_high_amoled">#141710</color>
+    <color name="ryko_m3_surface_container_highest_amoled">#1C2017</color>
+    <color name="ryko_m3_surface_amoled">#000000</color><color name="ryko_m3_background_amoled">#000000</color>
 </resources>
