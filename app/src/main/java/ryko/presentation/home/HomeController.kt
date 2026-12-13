@@ -67,6 +67,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalContext
@@ -647,11 +648,24 @@ private fun HomeHeroCarousel(
                 Modifier.fillMaxSize().padding(22.dp),
                 verticalArrangement = Arrangement.Center,
             ) {
-                Text(if (loading) "LOADING DISCOVER" else "RYKO DISCOVERY", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                Text(
+                    if (loading) "LOADING DISCOVER" else "RYKO DISCOVERY",
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                )
                 Spacer(Modifier.height(8.dp))
-                Text("Discover your next favourite", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+                Text(
+                    "Discover your next favourite",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                )
                 Spacer(Modifier.height(6.dp))
-                Text("Explore trending titles from AniList.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    "Explore trending titles from AniList.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Spacer(Modifier.height(12.dp))
                 Button(onClick = onExplore) { Text("Explore now") }
             }
@@ -659,48 +673,80 @@ private fun HomeHeroCarousel(
         return
     }
 
-    val pagerState = androidx.compose.foundation.pager.rememberPagerState(pageCount = { slides.size })
-    LaunchedEffect(pagerState, slides.size) {
-        if (slides.size > 1) {
-            while (true) {
-                delay(3_000)
-                if (!pagerState.isScrollInProgress) {
-                    pagerState.animateScrollToPage((pagerState.currentPage + 1) % slides.size)
-                }
-            }
-        }
-    }
+    // Start near the middle of the pager and align the first virtual page to item 0.
+    // The modulo is safe because the empty state returned above.
+    val middlePage = Int.MAX_VALUE / 2
+    val initialPage = middlePage - (middlePage % slides.size)
+    val pagerState = androidx.compose.foundation.pager.rememberPagerState(
+        initialPage = initialPage,
+        pageCount = { Int.MAX_VALUE },
+    )
+    val selectedIndex = pagerState.currentPage % slides.size
+
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         androidx.compose.foundation.pager.HorizontalPager(
             state = pagerState,
-            contentPadding = PaddingValues(horizontal = 18.dp),
-            pageSpacing = 12.dp,
-            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 46.dp),
+            pageSpacing = (-28).dp,
+            modifier = Modifier.fillMaxWidth().height(252.dp),
         ) { page ->
-            val item = slides[page]
+            val item = slides[page % slides.size]
+            val pageOffset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
+            val distance = kotlin.math.abs(pageOffset).coerceIn(0f, 1f)
             var bannerFailed by remember(item.id) { mutableStateOf(false) }
+
             Card(
                 onClick = { onSlideClick(item.id) },
-                modifier = Modifier.fillMaxWidth().height(236.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(236.dp)
+                    .graphicsLayer {
+                        val scale = 1f - (distance * 0.28f)
+                        scaleX = scale
+                        scaleY = scale
+                        rotationY = pageOffset * 18f
+                        translationY = distance * 18.dp.toPx()
+                        alpha = 1f - (distance * 0.42f)
+                        cameraDistance = 12f * density
+                    },
                 shape = RoundedCornerShape(28.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 5.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
             ) {
                 Box(Modifier.fillMaxSize()) {
-                    val image = if (bannerFailed && item.fallbackBannerUrl.isNotBlank()) item.fallbackBannerUrl else item.bannerUrl
+                    val image = if (bannerFailed && item.fallbackBannerUrl.isNotBlank()) {
+                        item.fallbackBannerUrl
+                    } else {
+                        item.bannerUrl
+                    }
                     AsyncImage(
                         model = image,
                         contentDescription = item.title,
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop,
-                        onError = { if (!bannerFailed && item.fallbackBannerUrl.isNotBlank()) bannerFailed = true },
+                        onError = {
+                            if (!bannerFailed && item.fallbackBannerUrl.isNotBlank()) {
+                                bannerFailed = true
+                            }
+                        },
                     )
                     Box(
                         Modifier.fillMaxSize().background(
-                            Brush.verticalGradient(listOf(Color.Transparent, Color(0x55000000), Color(0x99000000))),
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color.Transparent,
+                                    Color(0x55000000),
+                                    Color(0xB3000000),
+                                ),
+                            ),
                         ),
                     )
                     Text(
                         item.title,
-                        modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp),
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 18.dp),
                         style = MaterialTheme.typography.headlineMedium,
                         color = Color.White,
                         fontWeight = FontWeight.ExtraBold,
@@ -710,14 +756,19 @@ private fun HomeHeroCarousel(
                 }
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            slides.forEachIndexed { index, _ ->
-                Box(
-                    Modifier.padding(horizontal = 3.dp).size(if (index == pagerState.currentPage) 8.dp else 6.dp)
-                        .clip(CircleShape)
-                        .background(if (index == pagerState.currentPage) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)),
-                )
-            }
+
+        Surface(
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+            shape = RoundedCornerShape(50),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        ) {
+            Text(
+                text = "${selectedIndex + 1} / ${slides.size}",
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
         }
     }
 }
