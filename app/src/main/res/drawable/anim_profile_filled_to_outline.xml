@@ -4,7 +4,7 @@
     <target android:name="icon">
         <aapt:attr xmlns:aapt="http://schemas.android.com/apk/res/android" name="android:animation">
             <objectAnimator
-                android:propertyName="alpha"
+                android:propertyName="fillAlpha"
                 android:duration="110"
                 android:valueFrom="1"
                 android:valueTo="0"
