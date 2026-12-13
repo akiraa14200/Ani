@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.extension
 
 import android.content.Context
+import android.app.AlertDialog
 import android.util.AttributeSet
 import android.view.LayoutInflater
 import android.view.View
@@ -30,7 +31,6 @@ import eu.kanade.tachiyomi.ui.migration.SourceItem
 import eu.kanade.tachiyomi.ui.migration.manga.design.PreMigrationController
 import eu.kanade.tachiyomi.ui.source.BrowseController
 import eu.kanade.tachiyomi.util.system.isPackageInstalled
-import eu.kanade.tachiyomi.util.system.materialAlertDialog
 import eu.kanade.tachiyomi.util.system.rootWindowInsetsCompat
 import eu.kanade.tachiyomi.util.view.activityBinding
 import eu.kanade.tachiyomi.util.view.collapse
@@ -235,9 +235,9 @@ class ExtensionBottomSheet @JvmOverloads constructor(context: Context, attrs: At
         if (basePreferences.extensionInstaller().get() != ExtensionInstaller.SHIZUKU &&
             !presenter.preferences.hasPromptedBeforeUpdateAll().get()
         ) {
-            controller.activity!!.materialAlertDialog()
-                .setTitle(MR.strings.update_all)
-                .setMessage(MR.strings.some_extensions_may_prompt)
+            AlertDialog.Builder(controller.activity!!)
+                .setTitle(controller.activity!!.getString(MR.strings.update_all))
+                .setMessage(controller.activity!!.getString(MR.strings.some_extensions_may_prompt))
                 .setPositiveButton(AR.string.ok) { _, _ ->
                     presenter.preferences.hasPromptedBeforeUpdateAll().set(true)
                     updateAllExtensions(position)
@@ -335,13 +335,13 @@ class ExtensionBottomSheet @JvmOverloads constructor(context: Context, attrs: At
 
     private fun openTrustDialog(extension: Extension.Untrusted) {
         val activity = controller.activity ?: return
-        activity.materialAlertDialog()
-            .setTitle(MR.strings.untrusted_extension)
-            .setMessage(MR.strings.untrusted_extension_message)
-            .setPositiveButton(MR.strings.trust) { _, _ ->
+        AlertDialog.Builder(activity)
+            .setTitle(activity.getString(MR.strings.untrusted_extension))
+            .setMessage(activity.getString(MR.strings.untrusted_extension_message))
+            .setPositiveButton(activity.getString(MR.strings.trust)) { _, _ ->
                 trustExtension(extension.pkgName, extension.versionCode, extension.signatureHash)
             }
-            .setNegativeButton(MR.strings.uninstall) { _, _ ->
+            .setNegativeButton(activity.getString(MR.strings.uninstall)) { _, _ ->
                 uninstallExtension(extension.pkgName)
             }.show()
     }
@@ -438,9 +438,9 @@ class ExtensionBottomSheet @JvmOverloads constructor(context: Context, attrs: At
         if (context.isPackageInstalled(pkgName)) {
             presenter.uninstallExtension(pkgName)
         } else {
-            controller.activity!!.materialAlertDialog()
+            AlertDialog.Builder(controller.activity!!)
                 .setTitle(extName)
-                .setPositiveButton(MR.strings.remove) { _, _ ->
+                .setPositiveButton(controller.activity!!.getString(MR.strings.remove)) { _, _ ->
                     presenter.uninstallExtension(pkgName)
                 }
                 .setNegativeButton(AR.string.cancel, null)
