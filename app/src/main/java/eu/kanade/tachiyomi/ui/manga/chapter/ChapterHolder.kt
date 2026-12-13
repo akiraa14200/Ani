@@ -138,7 +138,7 @@ class ChapterHolder(
         val rowStates = StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_selected), rowShape(selectedColor))
             addState(intArrayOf(android.R.attr.state_activated), rowShape(selectedColor))
-            addState(intArrayOf(), rowShape(itemView.context.getResourceColor(R.attr.colorSurfaceVariant)))
+            addState(intArrayOf(), rowShape(itemView.context.getResourceColor(R.attr.colorSurfaceContainerLow)))
         }
         binding.frontView.isSelected = itemView.isSelected
         binding.frontView.isActivated = itemView.isActivated
