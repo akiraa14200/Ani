@@ -4,6 +4,7 @@ import ryko.build.configureTest
 
 plugins {
     id("com.android.application")
+    id("org.jetbrains.kotlin.android")
 }
 
 extensions.configure<ApplicationExtension>("android") {

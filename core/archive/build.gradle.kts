@@ -1,5 +1,5 @@
 plugins {
-    id("ryko.android.library")
+    id("ryko.android.library.kotlin")
     alias(kotlinx.plugins.serialization)
 }
 
