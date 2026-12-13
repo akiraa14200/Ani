@@ -1218,7 +1218,7 @@ open class MainActivity : BaseActivity<MainActivityBinding>() {
         if (controller?.handleBack() == true) return
 
         if (router.backstackSize > 1) {
-            router.popController()
+            router.popCurrentController()
             return
         }
 
