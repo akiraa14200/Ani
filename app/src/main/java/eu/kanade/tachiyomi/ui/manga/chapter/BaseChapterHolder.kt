@@ -68,16 +68,14 @@ open class BaseChapterHolder(
                             .setNegativeButton(context.getString(MR.strings.cancel), null)
                     }
                     else -> {
-                        builder
-                            .setPositiveButton(context.getString(MR.strings.cancel)) { _, _ ->
-                                if (extraChapter != null) {
-                                    (adapter.baseDelegate as? BaseChapterAdapter.GroupedDownloadInterface)
-                                        ?.downloadChapter(flexibleAdapterPosition, extraChapter)
-                                } else {
-                                    adapter.baseDelegate.downloadChapter(flexibleAdapterPosition)
-                                }
+                        builder.setPositiveButton(context.getString(MR.strings.cancel)) { _, _ ->
+                            if (extraChapter != null) {
+                                (adapter.baseDelegate as? BaseChapterAdapter.GroupedDownloadInterface)
+                                    ?.downloadChapter(flexibleAdapterPosition, extraChapter)
+                            } else {
+                                adapter.baseDelegate.downloadChapter(flexibleAdapterPosition)
                             }
-                            .setNegativeButton(context.getString(MR.strings.cancel), null)
+                        }
                     }
                 }
                 builder.show()
