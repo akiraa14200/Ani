@@ -6,7 +6,6 @@ import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.graphics.drawable.StateListDrawable
-import android.view.ViewGroup
 import android.view.View
 import androidx.core.animation.doOnEnd
 import androidx.core.animation.doOnStart
@@ -44,7 +43,7 @@ class ChapterHolder(
     fun bind(item: ChapterItem, manga: Manga) {
         val chapter = item.chapter
         val isLocked = item.isLocked
-        applyGroupedContainer()
+        applyChapterForeground()
         itemView.transitionName = "details chapter ${chapter.id ?: 0L} transition"
         binding.chapterTitle.text =
             chapter.preferredChapterName(itemView.context, manga, adapter.preferences)
@@ -104,59 +103,31 @@ class ChapterHolder(
     }
 
     /**
-     * Makes consecutive chapter rows read as one grouped Material container.
-     * Only the first and last visible chapter rows receive the outer corners;
-     * swipe layers, download controls and their existing listeners stay intact.
+     * Applies a themed row foreground. The shared chapter surface and its
+     * separators are rendered by ChapterGroupDecoration.
      */
-    private fun applyGroupedContainer() {
-        val position = flexibleAdapterPosition
-        val previousIsChapter = position > 0 && adapter.getItem(position - 1) is ChapterItem
-        val nextIsChapter = position >= 0 && position < adapter.itemCount - 1 &&
-            adapter.getItem(position + 1) is ChapterItem
-        val isFirst = !previousIsChapter
-        val isLast = !nextIsChapter
-        val density = itemView.resources.displayMetrics.density
-        val outerRadius = 18f * density
-        val innerRadius = 6f * density
-
-        val cornerRadii = floatArrayOf(
-            if (isFirst) outerRadius else innerRadius,
-            if (isFirst) outerRadius else innerRadius,
-            if (isFirst) outerRadius else innerRadius,
-            if (isFirst) outerRadius else innerRadius,
-            if (isLast) outerRadius else innerRadius,
-            if (isLast) outerRadius else innerRadius,
-            if (isLast) outerRadius else innerRadius,
-            if (isLast) outerRadius else innerRadius,
-        )
-        fun rowShape(color: Int) = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            this.cornerRadii = cornerRadii
-            setColor(color)
-        }
+    private fun applyChapterForeground() {
         val selectedColor = itemView.context.getResourceColor(R.attr.colorPrimaryContainer)
-        val rowStates = StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_selected), rowShape(selectedColor))
-            addState(intArrayOf(android.R.attr.state_activated), rowShape(selectedColor))
-            addState(intArrayOf(), rowShape(itemView.context.getResourceColor(R.attr.colorSurfaceContainerLow)))
+        val states = StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_selected), GradientDrawable().apply {
+                setColor(selectedColor)
+            })
+            addState(intArrayOf(android.R.attr.state_activated), GradientDrawable().apply {
+                setColor(selectedColor)
+            })
+            addState(intArrayOf(), GradientDrawable().apply {
+                setColor(android.graphics.Color.TRANSPARENT)
+            })
         }
         binding.frontView.isSelected = itemView.isSelected
         binding.frontView.isActivated = itemView.isActivated
         binding.frontView.background = RippleDrawable(
             ColorStateList.valueOf(itemView.context.getResourceColor(R.attr.colorControlHighlight)),
-            rowStates,
-            null,
+            states,
+            GradientDrawable().apply { setColor(android.graphics.Color.WHITE) },
         )
-
-        // Keep every row on the same baseline: group corners, not per-row
-        // vertical margins, define the connected container.
-        (binding.frontView.layoutParams as? ViewGroup.MarginLayoutParams)?.let { params ->
-            params.topMargin = 0
-            params.bottomMargin = 0
-            binding.frontView.layoutParams = params
-        }
-        binding.chapterDivider.isVisible = !isLast
     }
+
     private fun showSlideAnimation() {
         val slide = 100f.dpToPx
         val animatorSet = AnimatorSet()
