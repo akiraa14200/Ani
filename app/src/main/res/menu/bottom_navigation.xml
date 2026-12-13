@@ -4,7 +4,7 @@
         <item
             android:checked="true"
             android:id="@+id/nav_home"
-            android:icon="@drawable/ic_home_24dp"
+            android:icon="@drawable/ic_home_selector_24dp"
             android:title="Home" />
         <item
             android:id="@+id/nav_library"
@@ -20,7 +20,7 @@
             android:title="@string/browse" />
         <item
             android:id="@+id/nav_profile"
-            android:icon="@drawable/ic_account_circle_24dp"
+            android:icon="@drawable/ic_profile_selector_24dp"
             android:title="Profile" />
     </group>
 </menu>
