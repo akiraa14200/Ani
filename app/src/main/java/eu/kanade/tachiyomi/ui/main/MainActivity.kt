@@ -566,7 +566,19 @@ open class MainActivity : BaseActivity<MainActivityBinding>() {
                     id,
                 )
             } else if (currentRoot.tag()?.toIntOrNull() == id) {
-                if (router.backstackSize == 1) {
+                if (router.backstackSize > 1) {
+                    // Reselecting the active tab must return to its root controller.
+                    setRoot(
+                        when (id) {
+                            R.id.nav_home -> HomeController()
+                            R.id.nav_library -> if (basePreferences.composeLibrary().get()) LibraryComposeController() else LibraryController()
+                            R.id.nav_recents -> RecentsController()
+                            R.id.nav_profile -> ProfileController()
+                            else -> BrowseController()
+                        },
+                        id,
+                    )
+                } else {
                     val controller =
                         router.getControllerWithTag(id.toString()) as? BottomSheetController
                     controller?.toggleSheet()
