@@ -5,13 +5,15 @@
     android:id="@+id/download_button"
     android:clickable="true"
     android:focusable="true"
-    android:layout_width="40dp"
-    android:layout_height="40dp">
+    android:layout_width="56dp"
+    android:layout_height="56dp"
+    android:layout_gravity="center"
+    android:background="@drawable/reader_action_container">
 
     <ImageView
         android:id="@+id/download_border"
-        android:layout_width="34dp"
-        android:layout_height="34dp"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
         android:layout_gravity="center"
         android:contentDescription="@string/download"
         android:src="@drawable/border_circle"
@@ -20,15 +22,15 @@
 
     <com.google.android.material.progressindicator.CircularProgressIndicator
         android:id="@+id/download_progress_indeterminate"
-        android:layout_width="30dp"
-        android:layout_height="30dp"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
         android:visibility="gone"
         android:layout_gravity="center"
         android:paddingBottom="0.5dp"
         android:indeterminate="true"
         android:indeterminateTint="@color/material_on_surface_disabled"
         app:indicatorColor="?attr/colorSecondary"
-        app:indicatorSize="28dp"
+        app:indicatorSize="36dp"
         app:trackThickness="2dp"
         tools:visibility="gone" />
 
@@ -42,7 +44,7 @@
         android:paddingBottom="0.5dp"
         android:progressBackgroundTint="@color/material_on_surface_disabled"
         app:indicatorColor="@color/download"
-        app:indicatorSize="24dp"
+        app:indicatorSize="36dp"
         app:trackThickness="2dp"
         tools:visibility="visible" />
 
@@ -51,10 +53,10 @@
         android:id="@+id/download_icon"
         app:tint="?attr/colorSecondary"
         android:layout_gravity="center"
-        android:layout_width="34dp"
+        android:layout_width="40dp"
         android:contentDescription="@string/download"
-        android:layout_height="34dp"
+        android:layout_height="40dp"
         android:background="?selectableItemBackgroundBorderless"
-        android:padding="6dp"
+        android:padding="4dp"
         android:src="@drawable/ic_arrow_downward_24dp" />
 </eu.kanade.tachiyomi.ui.download.DownloadButton>

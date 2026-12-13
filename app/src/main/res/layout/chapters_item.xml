@@ -5,6 +5,7 @@
     android:id="@+id/chapter_layout"
     android:layout_width="fill_parent"
     android:layout_height="wrap_content"
+    android:minHeight="88dp"
     android:background="?attr/background">
 
     <FrameLayout
@@ -20,8 +21,8 @@
 
         <ImageView
             android:id="@+id/read"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
             app:tint="@color/md_white_1000"
             android:layout_gravity="end|center"
             android:layout_marginEnd="21dp"
@@ -42,8 +43,8 @@
 
         <ImageView
             android:id="@+id/bookmark"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
             android:layout_gravity="start|center"
             android:layout_marginStart="21dp"
             app:tint="?colorOnSecondary"
@@ -56,8 +57,8 @@
         android:layout_height="match_parent"
         android:layout_marginStart="8dp"
         android:layout_marginEnd="8dp"
-        android:layout_marginTop="3dp"
-        android:layout_marginBottom="3dp"
+        android:layout_marginTop="4dp"
+        android:layout_marginBottom="4dp"
         app:layout_constraintBottom_toBottomOf="parent"
         android:background="@drawable/chapter_item_surface"
         app:layout_constraintEnd_toEndOf="parent"
@@ -66,7 +67,8 @@
 
         <TextView
             android:id="@+id/chapter_title"
-            style="?textAppearanceBodyMedium"
+            style="?textAppearanceTitleSmall"
+            android:textSize="16sp"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="16dp"
@@ -97,7 +99,7 @@
         <include
             layout="@layout/download_button"
             android:id="@+id/download_button"
-            android:layout_width="64dp"
+            android:layout_width="72dp"
             android:layout_height="0dp"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"

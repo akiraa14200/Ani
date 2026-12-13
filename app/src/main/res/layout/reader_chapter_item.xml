@@ -3,7 +3,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/reader_chapter_layout"
     android:layout_width="match_parent"
-    android:layout_height="68dp"
+    android:layout_height="76dp"
     android:layout_marginStart="8dp"
     android:layout_marginEnd="8dp"
     android:layout_marginTop="2dp"
@@ -16,7 +16,8 @@
 
     <TextView
         android:id="@+id/chapter_title"
-        style="?textAppearanceBodyMedium"
+        style="?textAppearanceTitleSmall"
+        android:textSize="16sp"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="12dp"
@@ -46,8 +47,8 @@
 
     <FrameLayout
         android:id="@+id/bookmark_button"
-        android:layout_width="50dp"
-        android:layout_height="50dp"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
         android:layout_marginEnd="8dp"
         android:background="@drawable/round_ripple"
         android:clickable="true"
@@ -59,8 +60,8 @@
 
         <ImageView
             android:id="@+id/bookmark_image"
-            android:layout_width="30dp"
-            android:layout_height="30dp"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
             android:layout_gravity="center"
             android:src="@drawable/ic_bookmark_border_24dp"
             app:tint="@color/material_on_background_disabled" />
