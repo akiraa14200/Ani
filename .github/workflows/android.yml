@@ -29,7 +29,7 @@ jobs:
           LICENSE_STATUS=${PIPESTATUS[1]}
           set -e
           test "$LICENSE_STATUS" -eq 0
-          "$SDKMANAGER" --install "platforms;android-37" "build-tools;36.0.0" "platform-tools"
+          "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0" "platform-tools"
       - uses: gradle/actions/setup-gradle@v4
       # Build only the dev flavor's release variant; no debug or standard APKs.
       - name: Build app-dev-release APK
