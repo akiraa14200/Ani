@@ -6,9 +6,13 @@
     <!--========-->
 
     <style name="Theme.ActionBar.DayNight" parent="ThemeOverlay.Material3.ActionBar">
-        <item name="elevationOverlayEnabled">true</item>
-        <item name="elevationOverlayColor">?colorSecondary</item>
-        <item name="elevation">4dp</item>
+        <!-- Use the same surface/foreground pair as RykoTheme top app bars. -->
+        <item name="colorSurface">?attr/colorSurface</item>
+        <item name="colorOnSurface">?attr/colorOnSurface</item>
+        <item name="colorPrimary">?attr/colorPrimary</item>
+        <item name="colorOnPrimary">?attr/colorOnPrimary</item>
+        <item name="elevationOverlayEnabled">false</item>
+        <item name="elevation">0dp</item>
     </style>
 
     <!--===============-->
