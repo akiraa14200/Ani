@@ -1,6 +1,7 @@
 import java.util.Locale
 
 plugins {
+    alias(androidx.plugins.android.multiplatform.library) apply false
     alias(libs.plugins.kotlinter)
     alias(libs.plugins.gradle.versions)
     alias(kotlinx.plugins.serialization) apply false
