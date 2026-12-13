@@ -133,24 +133,24 @@ fun PreferenceScreen(
                                 Surface(
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = when {
-                                        preference.preferenceItems.size == 1 -> RoundedCornerShape(24.dp)
+                                        preference.preferenceItems.size == 1 -> RoundedCornerShape(18.dp)
                                         rowIndex == 0 -> RoundedCornerShape(
-                                            topStart = 24.dp, topEnd = 24.dp,
-                                            bottomEnd = 4.dp, bottomStart = 4.dp,
+                                            topStart = 18.dp, topEnd = 18.dp,
+                                            bottomEnd = 6.dp, bottomStart = 6.dp,
                                         )
                                         rowIndex == preference.preferenceItems.lastIndex -> RoundedCornerShape(
-                                            topStart = 4.dp, topEnd = 4.dp,
-                                            bottomEnd = 24.dp, bottomStart = 24.dp,
+                                            topStart = 6.dp, topEnd = 6.dp,
+                                            bottomEnd = 18.dp, bottomStart = 18.dp,
                                         )
-                                        else -> RoundedCornerShape(4.dp)
+                                        else -> RoundedCornerShape(6.dp)
                                     },
-                                    color = MaterialTheme.colorScheme.surfaceContainer,
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
                                     contentColor = MaterialTheme.colorScheme.onSurface,
                                 ) {
                                     PreferenceItem(item = item, highlightKey = highlightKey)
                                 }
                                 if (rowIndex != preference.preferenceItems.lastIndex) {
-                                    Gap(padding = 2.dp)
+                                    Gap(padding = 3.dp)
                                 }
                             }
                         }
