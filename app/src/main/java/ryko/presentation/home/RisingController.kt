@@ -40,7 +40,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import eu.kanade.tachiyomi.R
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -257,7 +260,7 @@ internal fun RisingHomeSection(
         if (media.isEmpty()) {
             androidx.compose.foundation.lazy.LazyRow(
                 contentPadding = PaddingValues(start = 10.dp, end = 18.dp, top = 0.dp, bottom = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                horizontalArrangement = Arrangement.spacedBy(1.dp),
             ) {
                 items(4) {
                     Box(modifier = Modifier.width(coverWidth + 12.dp).height(coverHeight + 16.dp)) {
@@ -307,7 +310,7 @@ internal fun RisingHomeSection(
 
                         val rankText = (index + 1).toString()
                         val rankStyle = MaterialTheme.typography.displayLarge.copy(
-                            fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
+                            fontFamily = FontFamily(Font(R.font.league_spartan, weight = FontWeight.Black)),
                             fontSize = rankFontSize,
                             letterSpacing = (-3).sp,
                             fontWeight = FontWeight.Black,
