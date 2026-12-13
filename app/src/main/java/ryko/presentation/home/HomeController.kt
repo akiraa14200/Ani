@@ -58,6 +58,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.animation.core.animateDpAsState
@@ -92,6 +93,7 @@ import eu.kanade.tachiyomi.data.track.anilist.CatalogueCharacterEdge
 import eu.kanade.tachiyomi.data.track.anilist.AiringEpisode
 import eu.kanade.tachiyomi.data.track.anilist.AniListTokenStore
 import eu.kanade.tachiyomi.data.track.anilist.JikanAnimeEpisode
+import eu.kanade.tachiyomi.data.track.anilist.JikanAnimeEpisodeDetails
 import eu.kanade.tachiyomi.data.track.anilist.dto.ALOAuth
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.ui.base.controller.BaseComposeController
@@ -853,6 +855,7 @@ private fun HomePosterSection(
 
 private enum class CatalogueDetailTab { Overview, Cast, Chapters, Status, Social }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun CatalogueDetail(
     media: CatalogueManga,
@@ -871,16 +874,20 @@ private fun CatalogueDetail(
     var episodesError by remember(media.id) { mutableStateOf<String?>(null) }
     var episodesPage by remember(media.id) { mutableStateOf(1) }
     var episodesHasNextPage by remember(media.id) { mutableStateOf(false) }
+    var episodeDetails by remember(media.id) { mutableStateOf<Map<Int, JikanAnimeEpisodeDetails>>(emptyMap()) }
+    var expandedEpisodeDetails by remember(media.id) { mutableStateOf<Set<Int>>(emptySet()) }
+    var episodeDetailsLoading by remember(media.id) { mutableStateOf<Set<Int>>(emptySet()) }
+    var episodeDetailsErrors by remember(media.id) { mutableStateOf<Map<Int, String>>(emptyMap()) }
     var anilistProgress by remember(media.id) { mutableStateOf<Int?>(null) }
     var progressLoading by remember(media.id) { mutableStateOf(false) }
     var progressError by remember(media.id) { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
     val accessToken = remember(context) {
         AniListTokenStore.read(context)?.let { stored ->
             runCatching { Injekt.get<Json>().decodeFromString<ALOAuth>(stored).accessToken }.getOrNull()
         }
     }
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     val aniListUrl = "https://anilist.co/${if (type == "MANGA") "manga" else "anime"}/${media.id}"
     val isManga = type == "MANGA"
@@ -1303,6 +1310,8 @@ private fun CatalogueDetail(
                     }
                     items(animeEpisodes, key = { it.number }) { episode ->
                         val watched = anilistProgress?.let { episode.number <= it } == true
+                        val episodeDetail = episodeDetails[episode.number]
+                        val detailsExpanded = episode.number in expandedEpisodeDetails
                         Card(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
                             shape = RoundedCornerShape(22.dp),
@@ -1338,14 +1347,58 @@ private fun CatalogueDetail(
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
-                                    episode.synopsis?.takeIf { it.isNotBlank() }?.let { synopsisText ->
-                                        Text(
-                                            synopsisText,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 3,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
+                                    TextButton(
+                                        onClick = {
+                                            expandedEpisodeDetails = if (detailsExpanded) {
+                                                expandedEpisodeDetails - episode.number
+                                            } else {
+                                                expandedEpisodeDetails + episode.number
+                                            }
+                                            val malId = media.idMal
+                                            if (malId != null && episodeDetail == null && episode.number !in episodeDetailsLoading) {
+                                                episodeDetailsLoading = episodeDetailsLoading + episode.number
+                                                scope.launch {
+                                                    runCatching { catalogueApi.getAnimeEpisodeDetails(malId, episode.number) }
+                                                        .onSuccess {
+                                                            episodeDetails = episodeDetails + (episode.number to it)
+                                                            episodeDetailsErrors = episodeDetailsErrors - episode.number
+                                                        }
+                                                        .onFailure {
+                                                            episodeDetailsErrors = episodeDetailsErrors + (episode.number to (it.message ?: "Unable to load episode details."))
+                                                        }
+                                                    episodeDetailsLoading = episodeDetailsLoading - episode.number
+                                                }
+                                            }
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                                    ) {
+                                        Text(if (detailsExpanded) "Hide details" else "More details")
+                                    }
+                                    if (detailsExpanded) {
+                                        if (episode.number in episodeDetailsLoading) {
+                                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                                        }
+                                        episodeDetail?.let { detail ->
+                                            detail.duration?.let { duration ->
+                                                Text(
+                                                    "Runtime: ${duration / 60} min",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                            }
+                                            detail.synopsis?.takeIf { it.isNotBlank() }?.let { synopsisText ->
+                                                Text(
+                                                    synopsisText,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 5,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            }
+                                        }
+                                        episodeDetailsErrors[episode.number]?.let { detailError ->
+                                            Text(detailError, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                                        }
                                     }
                                     if (accessToken != null) {
                                         FilledTonalButton(

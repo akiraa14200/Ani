@@ -16,6 +16,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
@@ -133,6 +134,18 @@ class AnilistCatalogueApi(client: OkHttpClient, private val json: Json) {
         )
     }
 
+    /** Loads optional runtime and synopsis metadata for one Jikan episode. */
+    suspend fun getAnimeEpisodeDetails(malId: Int, episodeNumber: Int): JikanAnimeEpisodeDetails = withIOContext {
+        require(malId > 0 && episodeNumber > 0) { "Valid anime and episode IDs are required." }
+        val request = Request.Builder()
+            .url("https://api.jikan.moe/v4/anime/$malId/episodes/$episodeNumber")
+            .get()
+            .build()
+        jikanClient.newCall(request).awaitSuccess()
+            .parseAs<JikanEpisodeDetailsResponse>()
+            .data
+    }
+
     /** Returns the signed-in viewer's current anime progress, or null if the title is not on their list. */
     suspend fun getAnimeListProgress(mediaId: Int, accessToken: String): Int? =
         getAnimeListEntry(mediaId, accessToken)?.second
@@ -173,18 +186,42 @@ class AnilistCatalogueApi(client: OkHttpClient, private val json: Json) {
     }
 
     private suspend fun getAnimeListEntry(mediaId: Int, accessToken: String): Pair<Long, Int>? = withIOContext {
+        val authClient = authenticatedClient(accessToken)
+        val viewerPayload = buildJsonObject {
+            put("query", "query RykoEpisodeViewer { Viewer { id } }")
+        }
+        val viewerResponse = authClient
+            .newCall(POST(API_URL, body = viewerPayload.toString().toRequestBody(jsonMime)))
+            .awaitSuccess()
+            .parseAs<JsonObject>()
+        viewerResponse["errors"]?.let { errors ->
+            if (errors !is JsonNull) throw IllegalStateException("Unable to identify the signed-in AniList account.")
+        }
+        val userId = viewerResponse["data"]?.jsonObject
+            ?.get("Viewer")?.jsonObject
+            ?.get("id")?.jsonPrimitive?.intOrNull
+            ?: throw IllegalStateException("AniList did not return the signed-in account.")
+
         val payload = buildJsonObject {
             put(
                 "query",
                 """
-                query RykoAnimeProgress($mediaId: Int!) {
-                  MediaList(mediaId: $mediaId) { id progress }
+                query RykoAnimeProgress($userId: Int!, $mediaId: Int!) {
+                  Page {
+                    mediaList(userId: $userId, type: ANIME, mediaId: $mediaId) {
+                      id
+                      progress
+                    }
+                  }
                 }
                 """.trimIndent(),
             )
-            putJsonObject("variables") { put("mediaId", mediaId) }
+            putJsonObject("variables") {
+                put("userId", userId)
+                put("mediaId", mediaId)
+            }
         }
-        val response = authenticatedClient(accessToken)
+        val response = authClient
             .newCall(POST(API_URL, body = payload.toString().toRequestBody(jsonMime)))
             .awaitSuccess()
             .parseAs<JsonObject>()
@@ -192,7 +229,9 @@ class AnilistCatalogueApi(client: OkHttpClient, private val json: Json) {
             if (errors !is JsonNull) throw IllegalStateException("Unable to read AniList episode progress.")
         }
         val entry = response["data"]?.jsonObject
-            ?.get("MediaList")?.takeUnless { it is JsonNull }?.jsonObject
+            ?.get("Page")?.jsonObject
+            ?.get("mediaList")?.jsonArray
+            ?.firstOrNull()?.takeUnless { it is JsonNull }?.jsonObject
             ?: return@withIOContext null
         val id = entry["id"]?.jsonPrimitive?.longOrNull ?: return@withIOContext null
         val progress = entry["progress"]?.jsonPrimitive?.intOrNull ?: 0
@@ -350,11 +389,31 @@ private data class JikanPagination(
 @Serializable
 data class JikanAnimeEpisode(
     @SerialName("mal_id") val number: Int,
+    val url: String? = null,
     val title: String,
     @SerialName("title_japanese") val titleJapanese: String? = null,
     @SerialName("title_romanji") val titleRomanji: String? = null,
     val aired: String? = null,
     val score: Double? = null,
+    val filler: Boolean = false,
+    val recap: Boolean = false,
+    @SerialName("forum_url") val forumUrl: String? = null,
+)
+
+@Serializable
+private data class JikanEpisodeDetailsResponse(
+    val data: JikanAnimeEpisodeDetails,
+)
+
+@Serializable
+data class JikanAnimeEpisodeDetails(
+    @SerialName("mal_id") val number: Int,
+    val url: String? = null,
+    val title: String,
+    @SerialName("title_japanese") val titleJapanese: String? = null,
+    @SerialName("title_romanji") val titleRomanji: String? = null,
+    val duration: Int? = null,
+    val aired: String? = null,
     val filler: Boolean = false,
     val recap: Boolean = false,
     val synopsis: String? = null,
