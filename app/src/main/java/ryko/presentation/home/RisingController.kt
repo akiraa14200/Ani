@@ -44,9 +44,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.draw.clip
 import coil3.compose.AsyncImage
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import eu.kanade.tachiyomi.ui.base.controller.BaseComposeController
 import eu.kanade.tachiyomi.data.track.anilist.CatalogueManga
 
@@ -291,21 +293,31 @@ internal fun RisingHomeSection(
                                         ),
                                     ),
                             )
+                            // Large condensed display numeral with a true black outline.
+                            // Keeping both layers in the same Box anchors the number to the cover corner.
+                            val rankText = (index + 1).toString()
+                            val rankStyle = MaterialTheme.typography.displayLarge.copy(
+                                fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
+                                fontSize = 76.sp,
+                                letterSpacing = (-4).sp,
+                                fontWeight = FontWeight.Black,
+                            )
                             Box(
-                                modifier = Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 0.dp),
+                                modifier = Modifier
+                                    .align(Alignment.BottomStart)
+                                    .padding(start = 7.dp, bottom = 1.dp),
                             ) {
                                 Text(
-                                    text = (index + 1).toString(),
+                                    text = rankText,
+                                    style = rankStyle.copy(
+                                        drawStyle = Stroke(width = 10f),
+                                    ),
                                     color = Color.Black,
-                                    style = MaterialTheme.typography.displayLarge,
-                                    fontWeight = FontWeight.Black,
                                 )
                                 Text(
-                                    text = (index + 1).toString(),
-                                    modifier = Modifier.offset(x = (-2).dp, y = (-2).dp),
+                                    text = rankText,
+                                    style = rankStyle,
                                     color = Color.White,
-                                    style = MaterialTheme.typography.displayLarge,
-                                    fontWeight = FontWeight.Black,
                                 )
                             }
                         }
