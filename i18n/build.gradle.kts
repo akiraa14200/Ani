@@ -45,9 +45,9 @@ val generatedAndroidResourceDir = generatedBuildDir.resolve("android/res")
 // single Android-KMP variant. AGP 9 uses the variant source API instead of
 // the legacy Android sourceSets DSL.
 androidComponents {
-    onVariants { variant ->
-        variant.sources.res?.addStaticSourceDirectory("src/commonMain/resources")
-        variant.sources.res?.addStaticSourceDirectory(generatedAndroidResourceDir.absolutePath)
+    onVariants {
+        it.sources.res?.addStaticSourceDirectory("src/commonMain/resources")
+        it.sources.res?.addStaticSourceDirectory(generatedAndroidResourceDir.absolutePath)
     }
 }
 
@@ -55,15 +55,18 @@ multiplatformResources {
     resourcesPackage.set("ryko.i18n")
 }
 
-tasks {
-    val localesConfigTask = project.registerLocalesConfigTask(generatedAndroidResourceDir)
-    preBuild {
+val localesConfigTask = project.registerLocalesConfigTask(generatedAndroidResourceDir)
+
+// Android-KMP does not create the legacy Android 'preBuild' task.
+// Make resource processing depend on locale-config generation instead.
+tasks.configureEach {
+    if (name.contains("Resources", ignoreCase = true)) {
         dependsOn(localesConfigTask)
     }
+}
 
-    withType<KotlinCompile> {
-        compilerOptions.freeCompilerArgs.addAll(
-            "-Xexpect-actual-classes",
-        )
-    }
+tasks.withType<KotlinCompile> {
+    compilerOptions.freeCompilerArgs.addAll(
+        "-Xexpect-actual-classes",
+    )
 }
