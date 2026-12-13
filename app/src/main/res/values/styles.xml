@@ -210,10 +210,9 @@
     </style>
 
     <style name="ThemeOverlay.Ryko.PopupMenu" parent="ThemeOverlay.Material3">
-        <!-- Resolve the popup surface from the host app theme. Do not alias an
-             attribute to itself here: that creates an unresolved theme reference. -->
+        <!-- Inherit foreground colors from Material 3; resolve the popup surface
+             from the host theme without self-referencing overlay attributes. -->
         <item name="colorSurface">?attr/colorSurfaceContainerHigh</item>
-        <item name="colorOnSurface">?attr/colorOnSurface</item>
     </style>
 
     <style name="Widget.Ryko.PopupMenu" parent="Widget.Material3.PopupMenu">
