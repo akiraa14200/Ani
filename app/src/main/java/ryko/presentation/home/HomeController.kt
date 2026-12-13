@@ -354,7 +354,11 @@ private fun AniListHomeFeed(
         }
 
         item(key = "rising-30-$type") {
-            RisingHomeSection(\n                media = trending.ifEmpty { popular }.take(30),\n                onOpenRising = onOpenRising,\n                onMediaClick = onMediaClick,\n            )
+            RisingHomeSection(
+                media = trending.ifEmpty { popular }.take(30),
+                onOpenRising = onOpenRising,
+                onMediaClick = onMediaClick,
+            )
         }
 
         if (loading && trending.isEmpty() && popular.isEmpty() && updated.isEmpty()) {
