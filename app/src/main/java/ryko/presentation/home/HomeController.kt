@@ -81,6 +81,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -1114,7 +1115,7 @@ private fun CatalogueDetail(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                CatalogueDetailTab.entries.forEachIndexed { index, tab ->
+                CatalogueDetailTab.entries.forEach { tab ->
                     val label = when (tab) {
                         CatalogueDetailTab.Overview -> "Overview"
                         CatalogueDetailTab.Cast -> "Cast"
@@ -1125,7 +1126,7 @@ private fun CatalogueDetail(
                     ToggleButton(
                         checked = selectedTab == tab,
                         onCheckedChange = { selectedTab = tab },
-                        modifier = Modifier.semantics { role = Role.RadioButton },
+                        modifier = Modifier.semantics { this[SemanticsProperties.Role] = Role.RadioButton },
                     ) {
                         Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
                     }
