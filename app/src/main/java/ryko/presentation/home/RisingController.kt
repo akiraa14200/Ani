@@ -45,6 +45,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import coil3.compose.AsyncImage
 import androidx.compose.ui.unit.dp
@@ -249,77 +250,93 @@ internal fun RisingHomeSection(
             }
         }
 
+        val coverWidth = 104.dp
+        val coverHeight = 140.dp
+        val rankFontSize = 62.sp
+
         if (media.isEmpty()) {
             androidx.compose.foundation.lazy.LazyRow(
-                contentPadding = PaddingValues(horizontal = 18.dp),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                contentPadding = PaddingValues(start = 10.dp, end = 18.dp, top = 0.dp, bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 items(4) {
-                    Surface(
-                        modifier = Modifier.width(188.dp).height(252.dp),
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    ) {}
+                    Box(modifier = Modifier.width(coverWidth + 12.dp).height(coverHeight + 12.dp)) {
+                        Surface(
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .offset(x = 8.dp)
+                                .width(coverWidth)
+                                .height(coverHeight),
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        ) {}
+                    }
                 }
             }
         } else {
             androidx.compose.foundation.lazy.LazyRow(
-                contentPadding = PaddingValues(horizontal = 18.dp),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                contentPadding = PaddingValues(start = 10.dp, end = 18.dp, top = 0.dp, bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 itemsIndexed(media.take(30), key = { _, item -> item.id }) { index, item ->
-                    Card(
-                        onClick = { onMediaClick(item) },
-                        modifier = Modifier.width(188.dp).height(252.dp),
-                        shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                    // The outer item reserves room for the numeral to protrude beyond
+                    // the cover's left and bottom edges without being clipped by Card.
+                    Box(
+                        modifier = Modifier
+                            .width(coverWidth + 12.dp)
+                            .height(coverHeight + 12.dp),
                     ) {
-                        Box(modifier = Modifier.fillMaxSize()) {
+                        Card(
+                            onClick = { onMediaClick(item) },
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .offset(x = 8.dp)
+                                .width(coverWidth)
+                                .height(coverHeight),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                        ) {
                             AsyncImage(
                                 model = item.coverImage.large,
                                 contentDescription = item.title.userPreferred,
-                                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp)),
+                                modifier = Modifier.fillMaxSize(),
                                 contentScale = ContentScale.Crop,
                             )
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(104.dp)
-                                    .align(Alignment.BottomCenter)
-                                    .background(
-                                        Brush.verticalGradient(
-                                            listOf(Color.Transparent, Color.Black.copy(alpha = 0.78f)),
-                                        ),
-                                    ),
+                        }
+
+                        val rankText = (index + 1).toString()
+                        val rankStyle = MaterialTheme.typography.displayLarge.copy(
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
+                            fontSize = rankFontSize,
+                            letterSpacing = (-3).sp,
+                            fontWeight = FontWeight.Black,
+                        )
+                        // Black stroke underneath, white face above. The number is
+                        // deliberately offset outside the poster: 8dp left, 12dp below.
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .offset(x = 0.dp, y = 0.dp),
+                        ) {
+                            Text(
+                                text = rankText,
+                                style = rankStyle.copy(drawStyle = Stroke(width = 9f)),
+                                color = Color.Black,
+                                modifier = Modifier.graphicsLayer {
+                                    scaleX = 0.78f
+                                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 1f)
+                                },
                             )
-                            // Large condensed display numeral with a true black outline.
-                            // Keeping both layers in the same Box anchors the number to the cover corner.
-                            val rankText = (index + 1).toString()
-                            val rankStyle = MaterialTheme.typography.displayLarge.copy(
-                                fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
-                                fontSize = 76.sp,
-                                letterSpacing = (-4).sp,
-                                fontWeight = FontWeight.Black,
+                            Text(
+                                text = rankText,
+                                style = rankStyle,
+                                color = Color.White,
+                                modifier = Modifier.graphicsLayer {
+                                    scaleX = 0.78f
+                                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 1f)
+                                },
                             )
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.BottomStart)
-                                    .padding(start = 7.dp, bottom = 1.dp),
-                            ) {
-                                Text(
-                                    text = rankText,
-                                    style = rankStyle.copy(
-                                        drawStyle = Stroke(width = 10f),
-                                    ),
-                                    color = Color.Black,
-                                )
-                                Text(
-                                    text = rankText,
-                                    style = rankStyle,
-                                    color = Color.White,
-                                )
-                            }
                         }
                     }
                 }
