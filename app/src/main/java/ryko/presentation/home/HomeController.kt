@@ -230,6 +230,7 @@ class HomeController : BaseComposeController() {
                     carouselRepository = carouselRepository,
                     onSearch = { router.pushController(BrowseController().withFadeTransaction()) },
                     onBrowse = { router.pushController(BrowseController().withFadeTransaction()) },
+                    onOpenRising = { router.pushController(RisingController().withFadeTransaction()) },
                     onMediaClick = { media -> selectedMedia = media; selectedMediaType = "ANIME" },
                 )
                 HomeMode.Manga -> AniListHomeFeed(
@@ -240,6 +241,7 @@ class HomeController : BaseComposeController() {
                     carouselRepository = carouselRepository,
                     onSearch = { router.pushController(BrowseController().withFadeTransaction()) },
                     onBrowse = { router.pushController(BrowseController().withFadeTransaction()) },
+                    onOpenRising = { router.pushController(RisingController().withFadeTransaction()) },
                     onMediaClick = { media -> selectedMedia = media; selectedMediaType = "MANGA" },
                 )
             }
@@ -276,6 +278,7 @@ private fun AniListHomeFeed(
     carouselRepository: GoogleSheetCarouselRepository,
     onSearch: () -> Unit,
     onBrowse: () -> Unit,
+    onOpenRising: () -> Unit,
     onMediaClick: (CatalogueManga) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -348,6 +351,10 @@ private fun AniListHomeFeed(
                 },
                 onExplore = onBrowse,
             )
+        }
+
+        item(key = "rising-30-$type") {
+            RisingHomeSection(onOpenRising = onOpenRising)
         }
 
         if (loading && trending.isEmpty() && popular.isEmpty() && updated.isEmpty()) {
