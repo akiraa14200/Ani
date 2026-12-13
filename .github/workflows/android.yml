@@ -29,7 +29,12 @@ jobs:
           LICENSE_STATUS=${PIPESTATUS[1]}
           set -e
           test "$LICENSE_STATUS" -eq 0
-          "$SDKMANAGER" --install "platforms;android-37" "build-tools;36.0.0" "platform-tools"
+          "$SDKMANAGER" --install "platforms;android-37.0" "build-tools;37.0.0" "platform-tools"
+          # GitHub's Ubuntu SDK image installs API 37 under android-37.0,
+          # while AGP resolves compileSdk 37 from android-37.
+          if [ ! -e "$ANDROID_HOME/platforms/android-37" ]; then
+            ln -s "$ANDROID_HOME/platforms/android-37.0" "$ANDROID_HOME/platforms/android-37"
+          fi
       - uses: gradle/actions/setup-gradle@v4
       # Build only the dev flavor's release variant; no debug or standard APKs.
       - name: Build app-dev-release APK
