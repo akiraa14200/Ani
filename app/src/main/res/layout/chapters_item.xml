@@ -97,7 +97,7 @@
         <include
             layout="@layout/download_button"
             android:id="@+id/download_button"
-            android:layout_width="54dp"
+            android:layout_width="64dp"
             android:layout_height="0dp"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"

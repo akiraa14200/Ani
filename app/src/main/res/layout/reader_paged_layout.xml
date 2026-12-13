@@ -13,8 +13,9 @@
         android:layout_height="wrap_content"
         android:paddingStart="@dimen/material_component_dialogs_padding_around_content_area"
         android:orientation="vertical"
-        android:paddingTop="0dp"
-        android:paddingEnd="@dimen/material_component_dialogs_padding_around_content_area">
+        android:paddingTop="12dp"
+        android:paddingEnd="@dimen/material_component_dialogs_padding_around_content_area"
+        android:paddingBottom="20dp">
 
         <eu.kanade.tachiyomi.widget.MaterialSpinnerView
             android:id="@+id/pager_nav"

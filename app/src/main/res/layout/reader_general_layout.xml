@@ -18,8 +18,9 @@
         android:clipToPadding="false"
         android:orientation="vertical"
         android:paddingStart="@dimen/material_component_dialogs_padding_around_content_area"
-        android:paddingTop="0dp"
-        android:paddingEnd="@dimen/material_component_dialogs_padding_around_content_area">
+        android:paddingTop="12dp"
+        android:paddingEnd="@dimen/material_component_dialogs_padding_around_content_area"
+        android:paddingBottom="20dp">
 
         <com.google.android.material.textview.MaterialTextView
             style="?textAppearanceTitleSmall"
