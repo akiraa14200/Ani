@@ -11,7 +11,6 @@ import android.view.View
 import androidx.core.animation.doOnEnd
 import androidx.core.animation.doOnStart
 import androidx.core.view.isVisible
-import androidx.core.view.updateLayoutParams
 import androidx.core.widget.TextViewCompat
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.download.model.Download
@@ -135,7 +134,7 @@ class ChapterHolder(
             this.cornerRadii = cornerRadii
             setColor(color)
         }
-        val selectedColor = itemView.context.getResourceColor(R.attr.colorSecondaryContainer)
+        val selectedColor = itemView.context.getResourceColor(R.attr.colorPrimaryContainer)
         val rowStates = StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_selected), rowShape(selectedColor))
             addState(intArrayOf(android.R.attr.state_activated), rowShape(selectedColor))
@@ -149,9 +148,12 @@ class ChapterHolder(
             null,
         )
 
-        binding.frontView.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-            topMargin = if (isFirst) 4.dpToPx else 0
-            bottomMargin = if (isLast) 4.dpToPx else 0
+        // Keep every row on the same baseline: group corners, not per-row
+        // vertical margins, define the connected container.
+        (binding.frontView.layoutParams as? ViewGroup.MarginLayoutParams)?.let { params ->
+            params.topMargin = 0
+            params.bottomMargin = 0
+            binding.frontView.layoutParams = params
         }
         binding.chapterDivider.isVisible = !isLast
     }
