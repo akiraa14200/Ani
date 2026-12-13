@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -54,6 +57,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -683,6 +689,17 @@ private fun HomeHeroCarousel(
     )
     val selectedIndex = pagerState.currentPage % slides.size
 
+    // Advance after three seconds of inactivity. A manual swipe takes priority;
+    // the timer waits until the pager is idle before moving to the next slide.
+    LaunchedEffect(pagerState, slides.size) {
+        while (true) {
+            delay(3_000)
+            if (!pagerState.isScrollInProgress) {
+                pagerState.animateScrollToPage(pagerState.currentPage + 1)
+            }
+        }
+    }
+
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         androidx.compose.foundation.pager.HorizontalPager(
             state = pagerState,
@@ -825,7 +842,7 @@ private fun HomePosterSection(
     }
 }
 
-private enum class CatalogueDetailTab { Overview, Cast, Stats, Social }
+private enum class CatalogueDetailTab { Overview, Cast, Chapters, Status, Social }
 
 @Composable
 private fun CatalogueDetail(
@@ -1026,26 +1043,47 @@ private fun CatalogueDetail(
         }
 
         item(key = "detail-tabs-${media.id}") {
-            SingleChoiceSegmentedButtonRow(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                CatalogueDetailTab.entries.forEachIndexed { index, tab ->
-                    SegmentedButton(
-                        selected = selectedTab == tab,
-                        onClick = { selectedTab = tab },
-                        shape = SegmentedButtonDefaults.itemShape(
-                            index = index,
-                            count = CatalogueDetailTab.entries.size,
+                CatalogueDetailTab.entries.forEach { tab ->
+                    val corner by animateDpAsState(
+                        targetValue = if (selectedTab == tab) 24.dp else 14.dp,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = Spring.StiffnessMedium,
                         ),
-                        label = {
-                            Text(
-                                tab.name,
-                                style = MaterialTheme.typography.labelMedium,
-                                maxLines = 1,
-                                fontWeight = if (selectedTab == tab) FontWeight.Bold else FontWeight.Medium,
-                            )
-                        },
+                        label = "detailTabShape",
                     )
+                    val label = when (tab) {
+                        CatalogueDetailTab.Overview -> "Overview"
+                        CatalogueDetailTab.Cast -> "Cast"
+                        CatalogueDetailTab.Chapters -> if (isManga) "Chapters" else "Episodes"
+                        CatalogueDetailTab.Status -> "Status"
+                        CatalogueDetailTab.Social -> "Social"
+                    }
+                    Surface(
+                        onClick = { selectedTab = tab },
+                        modifier = Modifier,
+                        shape = RoundedCornerShape(corner),
+                        color = if (selectedTab == tab) MaterialTheme.colorScheme.secondaryContainer
+                            else MaterialTheme.colorScheme.surfaceContainerLow,
+                        contentColor = if (selectedTab == tab) MaterialTheme.colorScheme.onSecondaryContainer
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                    ) {
+                        Text(
+                            label,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                            fontWeight = if (selectedTab == tab) FontWeight.Bold else FontWeight.Medium,
+                        )
+                    }
                 }
             }
         }
@@ -1140,10 +1178,72 @@ private fun CatalogueDetail(
                     }
                 }
             }
-            CatalogueDetailTab.Stats, CatalogueDetailTab.Social -> {
-                item(key = "detail-coming-${media.id}-${selectedTab.name}") {
+            CatalogueDetailTab.Chapters -> {
+                item(key = "detail-chapters-${media.id}") {
+                    Surface(
+                        Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                        shape = RoundedCornerShape(22.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    ) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Text(
+                                if (isManga) "Read chapters" else "Episode information",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                if (isManga) {
+                                    "Find this title across your installed manga extensions and open its chapter list."
+                                } else {
+                                    "Total episodes: ${media.episodes?.toString() ?: "Not announced"}"
+                                },
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            if (isManga) {
+                                Button(onClick = onRead, modifier = Modifier.fillMaxWidth()) {
+                                    Icon(Icons.Default.BookmarkBorder, contentDescription = null)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Find chapters")
+                                }
+                            } else {
+                                OutlinedButton(
+                                    onClick = { uriHandler.openUri(aniListUrl) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) { Text("View episode details on AniList") }
+                            }
+                        }
+                    }
+                }
+            }
+            CatalogueDetailTab.Status -> {
+                item(key = "detail-status-${media.id}") {
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text("Release status", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        RykoOutlinedCard(modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                                DetailInfoRow("Status", media.status?.replace('_', ' ')?.lowercase()?.replaceFirstChar { it.uppercase() } ?: "Unknown")
+                                RykoSectionDivider()
+                                DetailInfoRow("Format", media.format?.replace('_', ' ')?.lowercase()?.replaceFirstChar { it.uppercase() } ?: "Unknown")
+                                RykoSectionDivider()
+                                DetailInfoRow("Start year", media.startDate?.year?.toString() ?: "Unknown")
+                                RykoSectionDivider()
+                                DetailInfoRow(if (isManga) "Chapters" else "Episodes", (if (isManga) media.chapters else media.episodes)?.toString() ?: "Unknown")
+                            }
+                        }
+                    }
+                }
+            }
+            CatalogueDetailTab.Social -> {
+                item(key = "detail-social-${media.id}") {
                     Surface(Modifier.fillMaxWidth().padding(horizontal = 20.dp), shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
-                        Text("${selectedTab.name} will be available in a future update.", modifier = Modifier.padding(22.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                        Text("Community activity and discussions will be available in a future update.", modifier = Modifier.padding(22.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }
