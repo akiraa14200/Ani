@@ -227,7 +227,7 @@ internal fun RisingHomeSection(
             modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(
                     "NOW RISING",
                     style = MaterialTheme.typography.labelMedium,
@@ -252,7 +252,7 @@ internal fun RisingHomeSection(
 
         val coverWidth = 104.dp
         val coverHeight = 140.dp
-        val rankFontSize = 62.sp
+        val rankFontSize = 48.sp
 
         if (media.isEmpty()) {
             androidx.compose.foundation.lazy.LazyRow(
@@ -260,7 +260,7 @@ internal fun RisingHomeSection(
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 items(4) {
-                    Box(modifier = Modifier.width(coverWidth + 12.dp).height(coverHeight + 12.dp)) {
+                    Box(modifier = Modifier.width(coverWidth + 12.dp).height(coverHeight + 16.dp)) {
                         Surface(
                             modifier = Modifier
                                 .align(Alignment.TopStart)
@@ -284,7 +284,7 @@ internal fun RisingHomeSection(
                     Box(
                         modifier = Modifier
                             .width(coverWidth + 12.dp)
-                            .height(coverHeight + 12.dp),
+                            .height(coverHeight + 16.dp),
                     ) {
                         Card(
                             onClick = { onMediaClick(item) },
@@ -312,8 +312,8 @@ internal fun RisingHomeSection(
                             letterSpacing = (-3).sp,
                             fontWeight = FontWeight.Black,
                         )
-                        // Black stroke underneath, white face above. The number is
-                        // deliberately offset outside the poster: 8dp left, 12dp below.
+                        // White outline underneath, black face above. About one-third of
+                        // the numeral extends below the poster edge.
                         Box(
                             modifier = Modifier
                                 .align(Alignment.BottomStart)
@@ -321,8 +321,8 @@ internal fun RisingHomeSection(
                         ) {
                             Text(
                                 text = rankText,
-                                style = rankStyle.copy(drawStyle = Stroke(width = 9f)),
-                                color = Color.Black,
+                                style = rankStyle.copy(drawStyle = Stroke(width = 7f)),
+                                color = Color.White,
                                 modifier = Modifier.graphicsLayer {
                                     scaleX = 0.78f
                                     transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 1f)
@@ -331,7 +331,7 @@ internal fun RisingHomeSection(
                             Text(
                                 text = rankText,
                                 style = rankStyle,
-                                color = Color.White,
+                                color = Color.Black,
                                 modifier = Modifier.graphicsLayer {
                                     scaleX = 0.78f
                                     transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 1f)
