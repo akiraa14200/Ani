@@ -37,6 +37,7 @@ class ReaderChapterItem(val chapter: Chapter, val manga: Manga, val isCurrent: B
 
         override fun bindView(item: ReaderChapterItem, payloads: List<Any>) {
             val manga = item.manga
+            itemView.isSelected = item.isCurrent
 
             val chapterColor = ChapterUtil.chapterColor(itemView.context, item.chapter)
 
