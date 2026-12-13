@@ -162,7 +162,7 @@ class AnilistCatalogueApi(client: OkHttpClient, private val json: Json) {
             put(
                 "query",
                 """
-                mutation RykoUpdateAnimeProgress(${', ${' {
+                mutation RykoUpdateAnimeProgress(${'$'}entryId: Int!, ${'$'}progress: Int!) {
                   SaveMediaListEntry(id: ${'$'}entryId, progress: ${'$'}progress) { id progress }
                 }
                 """.trimIndent(),
