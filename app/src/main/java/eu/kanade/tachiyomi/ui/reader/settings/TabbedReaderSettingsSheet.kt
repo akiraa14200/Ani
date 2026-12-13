@@ -85,6 +85,12 @@ class TabbedReaderSettingsSheet(
             }
         }
 
+        binding.tabs.getTabAt(0)?.setIcon(R.drawable.ic_settings_24dp)
+        binding.tabs.getTabAt(1)?.setIcon(
+            if (showWebtoonView) R.drawable.ic_reader_webtoon_24dp else R.drawable.ic_reader_default_24dp,
+        )
+        binding.tabs.getTabAt(2)?.setIcon(R.drawable.ic_tune_24dp)
+
         binding.menu.isVisible = true
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
             binding.menu.tooltipText = context.getString(MR.strings.reader_settings)
@@ -160,6 +166,9 @@ class TabbedReaderSettingsSheet(
 
     fun updateTabs(isWebtoon: Boolean) {
         showWebtoonView = isWebtoon
+        binding.tabs.getTabAt(1)?.setIcon(
+            if (isWebtoon) R.drawable.ic_reader_webtoon_24dp else R.drawable.ic_reader_default_24dp,
+        )
         binding.pager.adapter?.notifyDataSetChanged()
         pagedView.updatePrefs()
     }

@@ -8,6 +8,20 @@
     android:background="@drawable/bottom_sheet_rounded_background"
     android:clipToPadding="false">
 
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/reader_settings_card"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginEnd="8dp"
+        android:layout_marginBottom="12dp"
+        app:cardBackgroundColor="?attr/colorSurfaceVariant"
+        app:cardCornerRadius="28dp"
+        app:cardElevation="0dp"
+        app:strokeColor="?attr/colorOutlineVariant"
+        app:strokeWidth="1dp">
+
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/constraint_layout"
         android:layout_width="match_parent"
@@ -221,8 +235,8 @@
         <com.google.android.material.materialswitch.MaterialSwitch
             android:id="@+id/custom_brightness"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_height="56dp"
+            android:layout_marginTop="8dp"
             android:text="@string/use_custom_brightness"
             app:layout_constraintTop_toBottomOf="@id/color_filter_mode" />
 
@@ -277,11 +291,12 @@
         <com.google.android.material.materialswitch.MaterialSwitch
             android:id="@+id/inverted_colors"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_height="56dp"
+            android:layout_marginTop="8dp"
             app:layout_constraintBottom_toBottomOf="parent"
             android:text="@string/pref_inverted_colors"
             app:layout_constraintTop_toBottomOf="@id/grayscale" />
 
     </androidx.constraintlayout.widget.ConstraintLayout>
+    </com.google.android.material.card.MaterialCardView>
 </eu.kanade.tachiyomi.ui.reader.settings.ReaderFilterView>
