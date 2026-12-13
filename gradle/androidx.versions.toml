@@ -1,7 +1,7 @@
 [versions]
 activity = "1.11.0"
-# FIXME: Stuck on outdated AGP once again cuz CE EAP is kill, thanks JetBrains.
-agp = "9.1.1"
+# Keep AGP on the supported pre-9 line while legacy Android/KMP modules are migrated.
+agp = "8.13.2"
 lifecycle = "2.9.4"
 
 [libraries]
