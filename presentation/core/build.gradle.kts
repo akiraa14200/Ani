@@ -1,7 +1,6 @@
 plugins {
     id("ryko.android.library")
     id("ryko.android.library.compose")
-    kotlin("android")
 }
 
 android {
