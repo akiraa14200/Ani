@@ -29,7 +29,7 @@
         <item name="colorSecondaryContainer">@color/secondary_container</item>
         <item name="colorSurfaceContainer">?colorPrimaryVariant</item>
         <!-- Keep View-based list containers aligned with Ryko preference surfaces. -->
-        <item name="colorSurfaceContainerLow">?attr/colorSurfaceContainer</item>
+        <item name="colorSurfaceContainerLow">@color/ryko_m3_surface_container_low</item>
         <item name="background">@color/background</item>
         <item name="colorOnBackground">@color/colorOnBackground</item>
         <item name="colorBackgroundFloating">?colorSurface</item>
@@ -91,6 +91,7 @@
     <style name="Theme.Tachiyomi" parent="Theme.Base"/>
 
     <style name="ThemeOverlay.Tachiyomi.Amoled" parent="">
+        <item name="colorSurfaceContainerLow">@color/ryko_m3_surface_container_low_amoled</item>
         <item name="colorSurface">@color/md_black_1000</item>
         <item name="colorPrimaryVariant">@color/md_black_1000</item>
         <item name="background">@color/md_black_1000</item>

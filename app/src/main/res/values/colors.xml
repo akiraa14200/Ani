@@ -200,4 +200,7 @@
     <color name="tabBarIconColorDoki">@color/secondaryDoki</color>
     <color name="rippleColorDoki">#1FEABD62</color>
     <color name="backgroundDoki">#040716</color>
+    <!-- Ryko Material 3 Expressive surfaces -->
+    <color name="ryko_m3_surface_container_low">#F3F4E9</color>
+    <color name="ryko_m3_surface_container_low_amoled">#080A06</color>
 </resources>

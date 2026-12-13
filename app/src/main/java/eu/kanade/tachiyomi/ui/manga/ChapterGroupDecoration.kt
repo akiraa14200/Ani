@@ -17,9 +17,10 @@ class ChapterGroupDecoration(
     private val adapter: MangaDetailsAdapter,
 ) : RecyclerView.ItemDecoration() {
 
-    private val horizontalInset = 8.dpToPx.toFloat()
-    private val outerRadius = 20.dpToPx.toFloat()
-    private val dividerInset = 16.dpToPx.toFloat()
+    private val horizontalInset = 16.dpToPx.toFloat()
+    private val rowGap = 3.dpToPx.toFloat()
+    private val outerRadius = 18.dpToPx.toFloat()
+    private val innerRadius = 6.dpToPx.toFloat()
 
     private val surfacePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = context.getResourceColor(R.attr.colorSurfaceContainerLow)
@@ -44,14 +45,15 @@ class ChapterGroupDecoration(
             val last = position == adapter.itemCount - 1 ||
                 adapter.getItem(position + 1) !is ChapterItem
 
+            // Match SettingsCommonWidget: separate rounded surfaces with a 3dp gap.
             rect.set(
                 child.left + horizontalInset,
-                child.top.toFloat(),
+                child.top + if (first) 0f else rowGap / 2f,
                 child.right - horizontalInset,
-                child.bottom.toFloat(),
+                child.bottom - if (last) 0f else rowGap / 2f,
             )
-            val topRadius = if (first) outerRadius else 0f
-            val bottomRadius = if (last) outerRadius else 0f
+            val topRadius = if (first) outerRadius else innerRadius
+            val bottomRadius = if (last) outerRadius else innerRadius
             radii[0] = topRadius
             radii[1] = topRadius
             radii[2] = topRadius
@@ -67,26 +69,4 @@ class ChapterGroupDecoration(
         }
     }
 
-    override fun onDrawOver(canvas: Canvas, parent: RecyclerView, state: RecyclerView.State) {
-        for (index in 0 until parent.childCount - 1) {
-            val child = parent.getChildAt(index)
-            val next = parent.getChildAt(index + 1)
-            val position = parent.getChildAdapterPosition(child)
-            val nextPosition = parent.getChildAdapterPosition(next)
-            if (position == RecyclerView.NO_POSITION ||
-                nextPosition != position + 1 ||
-                adapter.getItem(position) !is ChapterItem ||
-                adapter.getItem(nextPosition) !is ChapterItem
-            ) continue
-
-            val y = child.bottom.toFloat()
-            canvas.drawLine(
-                child.left + horizontalInset + dividerInset,
-                y,
-                child.right - horizontalInset - dividerInset,
-                y,
-                dividerPaint,
-            )
-        }
-    }
 }

@@ -81,9 +81,9 @@ class DownloadButton @JvmOverloads constructor(context: Context, attrs: Attribut
                 binding.downloadProgress.isVisible = false
                 binding.downloadBorder.isVisible = true
                 binding.downloadProgressIndeterminate.isVisible = false
-                binding.downloadBorder.setImageDrawable(filledCircle)
+                binding.downloadBorder.setImageDrawable(borderCircle)
                 binding.downloadBorder.drawable.setTint(activeColor)
-                binding.downloadIcon.drawable.setTint(Color.WHITE)
+                binding.downloadIcon.drawable.setTint(activeColor)
             }
             Download.State.NOT_DOWNLOADED -> {
                 binding.downloadBorder.isVisible = true
@@ -126,9 +126,8 @@ class DownloadButton @JvmOverloads constructor(context: Context, attrs: Attribut
                 binding.downloadProgressIndeterminate.isVisible = false
                 binding.downloadBorder.drawable.setTint(downloadedColor)
                 if (animated) {
-                    binding.downloadBorder.setImageDrawable(filledAnim)
+                    binding.downloadBorder.setImageDrawable(borderCircle)
                     binding.downloadIcon.setImageDrawable(checkAnim)
-                    filledAnim?.start()
                     val alphaAnimation = ValueAnimator.ofArgb(disabledColor, downloadedTextColor)
                     alphaAnimation.addUpdateListener { valueAnimator ->
                         binding.downloadIcon.drawable.setTint(valueAnimator.animatedValue as Int)

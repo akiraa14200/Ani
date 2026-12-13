@@ -121,4 +121,7 @@
     <color name="secondaryVariantYinYang">#FFFFFF</color>
     <color name="onSecondaryYinYang">@color/md_black_1000</color>
     <color name="primaryVariantYinYang">#2C2C2C</color>
+    <!-- Ryko Material 3 Expressive surfaces -->
+    <color name="ryko_m3_surface_container_low">#1A1C16</color>
+    <color name="ryko_m3_surface_container_low_amoled">#080A06</color>
 </resources>

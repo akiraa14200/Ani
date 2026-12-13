@@ -12,8 +12,8 @@
 
     <ImageView
         android:id="@+id/download_border"
-        android:layout_width="34dp"
-        android:layout_height="34dp"
+        android:layout_width="28dp"
+        android:layout_height="28dp"
         android:layout_gravity="center"
         android:contentDescription="@string/download"
         android:src="@drawable/border_circle"
@@ -30,7 +30,7 @@
         android:indeterminate="true"
         android:indeterminateTint="@color/material_on_surface_disabled"
         app:indicatorColor="?attr/colorSecondary"
-        app:indicatorSize="32dp"
+        app:indicatorSize="28dp"
         app:trackThickness="2dp"
         tools:visibility="gone" />
 
@@ -44,7 +44,7 @@
         android:paddingBottom="0.5dp"
         android:progressBackgroundTint="@color/material_on_surface_disabled"
         app:indicatorColor="@color/download"
-        app:indicatorSize="36dp"
+        app:indicatorSize="30dp"
         app:trackThickness="2dp"
         tools:visibility="visible" />
 
@@ -53,10 +53,10 @@
         android:id="@+id/download_icon"
         app:tint="?attr/colorSecondary"
         android:layout_gravity="center"
-        android:layout_width="40dp"
+        android:layout_width="24dp"
         android:contentDescription="@string/download"
-        android:layout_height="40dp"
+        android:layout_height="24dp"
         android:background="@android:color/transparent"
-        android:padding="2dp"
+        android:padding="0dp"
         android:src="@drawable/ic_arrow_downward_24dp" />
 </eu.kanade.tachiyomi.ui.download.DownloadButton>
