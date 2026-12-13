@@ -141,6 +141,9 @@ android {
         checkReleaseBuilds = false
     }
 
+    // AboutLibraries metadata is generated explicitly for AGP 9 compatibility.
+    sourceSets.getByName("main").res.srcDir(layout.buildDirectory.dir("generated/aboutlibraries/res"))
+
     // Preserve the upstream extension API namespace; only the install identity is Ryko.
     namespace = "eu.kanade.tachiyomi"
 }
@@ -266,6 +269,11 @@ dependencies {
 }
 
 tasks {
+    // Generate the AboutLibraries raw resource before Android resource processing.
+    matching { it.name == "preBuild" }.configureEach {
+        dependsOn("exportLibraryDefinitions")
+    }
+
     // See https://kotlinlang.org/docs/reference/experimental.html#experimental-status-of-experimental-api(-markers)
     withType<KotlinCompile> {
         compilerOptions.freeCompilerArgs.addAll(
