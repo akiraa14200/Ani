@@ -32,7 +32,7 @@
     </style>
 
     <style name="TextAppearance.Tachiyomi.Button" parent="TextAppearance.Material3.LabelLarge">
-        <item name="android:textColor">?colorSecondary</item>
+        <item name="android:textColor">?attr/colorOnPrimary</item>
     </style>
 
     <style name="TextAppearance.FloatingTitle" parent="TextAppearance.Material3.TitleLarge">
