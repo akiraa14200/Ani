@@ -932,6 +932,9 @@ private fun CatalogueDetail(
     chapterListSortFilter: () -> Unit,
 ) {
     var chapterListState by remember(media.id, selectedChapterManga?.id) { mutableStateOf(EmbeddedChapterListState()) }
+    var chaptersRequested by rememberSaveable(media.id, selectedChapterManga?.id) {
+        mutableStateOf(false)
+    }
     var synopsisExpanded by rememberSaveable(media.id) { mutableStateOf(false) }
     var selectedTab by rememberSaveable(media.id) { mutableStateOf(CatalogueDetailTab.Overview) }
     var cast by remember(media.id) { mutableStateOf<List<CatalogueCharacterEdge>>(emptyList()) }
@@ -1263,9 +1266,6 @@ private fun CatalogueDetail(
                 }
             }
             CatalogueDetailTab.Chapters -> {
-                var chaptersRequested by remember(media.id, selectedChapterManga?.id) {
-                    mutableStateOf(false)
-                }
                 item(key = "detail-chapters-${media.id}") {
                     Column(
                         Modifier
@@ -1330,7 +1330,35 @@ private fun CatalogueDetail(
                                                 TextButton(onClick = onFindChapters) { Text("Change") }
                                             }
                                         }
-                                        if (chaptersRequested) {
+                                        if (!chaptersRequested || (chapterListState.isLoading && chapterListState.totalCount == 0)) {
+                                    repeat(5) { index ->
+                                        Surface(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            shape = RoundedCornerShape(18.dp),
+                                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                            tonalElevation = 1.dp,
+                                        ) {
+                                            Column(
+                                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp),
+                                                verticalArrangement = Arrangement.spacedBy(9.dp),
+                                            ) {
+                                                Box(
+                                                    Modifier
+                                                        .fillMaxWidth(if (index % 2 == 0) 0.72f else 0.56f)
+                                                        .height(16.dp)
+                                                        .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(8.dp)),
+                                                )
+                                                Box(
+                                                    Modifier
+                                                        .fillMaxWidth(0.28f)
+                                                        .height(11.dp)
+                                                        .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(7.dp)),
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                if (chaptersRequested) {
                                             Row(
                                                 Modifier.fillMaxWidth(),
                                                 verticalAlignment = Alignment.CenterVertically,
