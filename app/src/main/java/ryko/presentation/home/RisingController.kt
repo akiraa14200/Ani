@@ -15,7 +15,11 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material.icons.filled.ViewList
+import androidx.compose.material.icons.automirrored.filled.ChevronRight
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -106,13 +110,23 @@ class RisingController : BaseComposeController() {
             return
         }
 
+        val pullState = rememberPullToRefreshState()
         PullToRefreshBox(
             isRefreshing = refreshing,
             onRefresh = { refreshKey++ },
+            state = pullState,
             modifier = Modifier.fillMaxSize(),
             indicator = {
-                Box(Modifier.align(Alignment.TopCenter).padding(top = 12.dp).size(48.dp), contentAlignment = Alignment.Center) {
-                    CircularWavyProgressIndicator(Modifier.size(38.dp), color = MaterialTheme.colorScheme.primary)
+                PullToRefreshDefaults.IndicatorBox(
+                    state = pullState,
+                    isRefreshing = refreshing,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                    elevation = 0.dp,
+                ) {
+                    CircularWavyProgressIndicator(
+                        progress = { if (refreshing) Float.NaN else pullState.distanceFraction },
+                        modifier = Modifier.size(38.dp),
+                    )
                 }
             },
         ) {
@@ -281,7 +295,7 @@ private fun RisingListItem(rank: Int, entry: RisingCatalogueItem, onClick: () ->
                 Text("+" + entry.growth.toLong() + " MAL members", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                 Text("AniList ID " + entry.media.id + " · MAL ID " + (entry.media.idMal ?: "—"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(Icons.AutoMirrored.Filled.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp))
         }
     }
 }
