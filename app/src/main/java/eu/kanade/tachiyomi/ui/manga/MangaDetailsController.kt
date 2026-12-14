@@ -220,6 +220,7 @@ class MangaDetailsController :
     private val chapterListOnly = args.getBoolean(CHAPTER_LIST_ONLY_EXTRA, false)
     private val embeddedChapterList = args.getBoolean(EMBEDDED_CHAPTER_LIST_EXTRA, false)
     var onChapterListStateChanged: ((Int, Int, Boolean, String?) -> Unit)? = null
+    var onChangeSourceRequested: (() -> Unit)? = null
     private var chapterListError: String? = null
     private var embeddedRefreshInProgress = false
     private var trackingBottomSheet: TrackingBottomSheet? = null
@@ -980,6 +981,10 @@ class MangaDetailsController :
 
     fun showEmbeddedChapterSortFilter() {
         if (embeddedChapterList) showChapterFilter()
+    }
+
+    fun requestEmbeddedSourceChange() {
+        if (embeddedChapterList) onChangeSourceRequested?.invoke()
     }
 
     private fun addMangaHeader() {
