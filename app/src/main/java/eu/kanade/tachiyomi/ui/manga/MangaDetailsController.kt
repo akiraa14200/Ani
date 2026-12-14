@@ -221,6 +221,27 @@ class MangaDetailsController :
     private val embeddedChapterList = args.getBoolean(EMBEDDED_CHAPTER_LIST_EXTRA, false)
     var onChapterListStateChanged: ((Int, Int, Boolean, String?) -> Unit)? = null
     var onChangeSourceRequested: (() -> Unit)? = null
+    var onOpenProviderRequested: (() -> Unit)? = null
+    var isProviderUrlAvailable: (() -> Boolean)? = null
+
+    fun isEmbeddedProviderAvailable(): Boolean = isProviderUrlAvailable?.invoke() == true
+
+    fun openEmbeddedProvider() {
+        if (isEmbeddedProviderAvailable()) onOpenProviderRequested?.invoke()
+    }
+
+    fun refreshEmbeddedProviderAction() {
+        addMangaHeader()
+    }
+
+    fun performEmbeddedToolbarAction(itemId: Int) {
+        val menu = activityBinding?.toolbar?.menu ?: return
+        if (itemId == R.id.action_search) {
+            menu.findItem(itemId)?.expandActionView()
+        } else {
+            menu.performIdentifierAction(itemId, 0)
+        }
+    }
     private var chapterListError: String? = null
     private var embeddedRefreshInProgress = false
     private var trackingBottomSheet: TrackingBottomSheet? = null

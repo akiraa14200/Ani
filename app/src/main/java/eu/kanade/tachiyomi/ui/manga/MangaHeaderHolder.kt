@@ -291,7 +291,14 @@ class MangaHeaderHolder(
             chaptersTitle.text = itemView.context.getString(MR.plurals.chapters_plural, count, count)
             filtersText.text = presenter.currentFilters()
             changeSource.setOnClickListener { adapter.controller.requestEmbeddedSourceChange() }
+            downloadButton.setOnClickListener { adapter.controller.performEmbeddedToolbarAction(R.id.action_download) }
+            providerButton.isEnabled = adapter.controller.isEmbeddedProviderAvailable()
+            providerButton.alpha = if (providerButton.isEnabled) 1f else 0.38f
+            providerButton.setOnClickListener { adapter.controller.openEmbeddedProvider() }
+            searchButton.setOnClickListener { adapter.controller.performEmbeddedToolbarAction(R.id.action_search) }
+            moreButton.setOnClickListener { adapter.controller.performEmbeddedToolbarAction(R.id.action_more) }
             refreshButton.setOnClickListener { adapter.controller.refreshEmbeddedChapterList() }
+            filterButton.setOnClickListener { adapter.controller.showEmbeddedChapterSortFilter() }
         }
         if (binding != null) {
             binding.chaptersTitle.text =

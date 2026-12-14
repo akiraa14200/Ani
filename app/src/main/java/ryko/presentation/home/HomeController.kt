@@ -167,6 +167,8 @@ class HomeController : BaseComposeController() {
                 onStateChanged(EmbeddedChapterListState(total, visible, loading, error))
             }
             controller.onChangeSourceRequested = onChangeSource
+            controller.onOpenProviderRequested = ::openActiveProvider
+            controller.isProviderUrlAvailable = { activeProviderUrl != null }
             childRouter.setRoot(RouterTransaction.with(controller))
             embeddedChapterController = controller
             embeddedChapterMangaId = manga.id
@@ -176,6 +178,15 @@ class HomeController : BaseComposeController() {
                 onStateChanged(EmbeddedChapterListState(total, visible, loading, error))
             }
             embeddedChapterController?.onChangeSourceRequested = onChangeSource
+            embeddedChapterController?.onOpenProviderRequested = ::openActiveProvider
+            embeddedChapterController?.isProviderUrlAvailable = { activeProviderUrl != null }
+        }
+    }
+
+    private fun openActiveProvider() {
+        val url = activeProviderUrl ?: return
+        runCatching {
+            activity?.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         }
     }
 
@@ -250,10 +261,7 @@ class HomeController : BaseComposeController() {
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         if (item.itemId == R.id.action_open_provider) {
-            val url = activeProviderUrl ?: return true
-            runCatching {
-                activity?.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-            }
+            openActiveProvider()
             return true
         }
         return super.onOptionsItemSelected(item)
@@ -290,6 +298,7 @@ class HomeController : BaseComposeController() {
                 }.getOrNull()
             }
             activity?.invalidateOptionsMenu()
+            embeddedChapterController?.refreshEmbeddedProviderAction()
         }
         if (selected != null) {
             CatalogueDetail(
