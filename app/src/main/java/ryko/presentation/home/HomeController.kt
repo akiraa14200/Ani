@@ -1284,6 +1284,29 @@ internal fun CatalogueDetail(
             CatalogueDetailTab.Chapters -> {
                 if (isManga) {
                     item(key = "detail-chapters-${media.id}") {
+                        Surface(
+                            Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                            shape = RoundedCornerShape(22.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        ) {
+                            Column(
+                                Modifier.fillMaxWidth().padding(20.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Text("Read chapters", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                Text(
+                                    "Find this title across your installed manga extensions and open its chapter list.",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                                Button(onClick = onRead, modifier = Modifier.fillMaxWidth()) {
+                                    Icon(Icons.Default.BookmarkBorder, contentDescription = null)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Find chapters")
+                                }
+                            }
+                        }
+                    }
                     val selectedManga = selectedChapterManga
                     if (selectedManga != null) {
                         item(key = "detail-selected-chapters-${media.id}-${selectedManga.id}") {
@@ -1305,30 +1328,6 @@ internal fun CatalogueDetail(
                                     update = { container -> onChapterHostReady(container, selectedManga) },
                                     modifier = Modifier.fillMaxWidth().height(560.dp),
                                 )
-                            }
-                        }
-                    }
-
-                        Surface(
-                            Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                            shape = RoundedCornerShape(22.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        ) {
-                            Column(
-                                Modifier.fillMaxWidth().padding(20.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                Text("Read chapters", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                                Text(
-                                    "Find this title across your installed manga extensions and open its chapter list.",
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                                Button(onClick = onRead, modifier = Modifier.fillMaxWidth()) {
-                                    Icon(Icons.Default.BookmarkBorder, contentDescription = null)
-                                    Spacer(Modifier.width(8.dp))
-                                    Text("Find chapters")
-                                }
                             }
                         }
                     }
