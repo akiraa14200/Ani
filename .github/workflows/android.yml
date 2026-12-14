@@ -1,5 +1,7 @@
 name: Build Ryko Dev Release APK
 
+# v1 baseline build lane
+
 env:
   ANDROID_HOME: /usr/local/lib/android/sdk
   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
