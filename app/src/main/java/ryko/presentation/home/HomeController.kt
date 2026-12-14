@@ -82,6 +82,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.ViewCompat
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
 import android.widget.FrameLayout
@@ -1437,6 +1438,11 @@ private fun CatalogueDetail(
                                         clipChildren = false
                                         clipToPadding = false
                                         setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                                        // AndroidView is the nested-scroll parent for the native
+                                        // SwipeRefreshLayout/RecyclerView subtree. Enable the
+                                        // bridge here so RecyclerView scroll deltas can reach
+                                        // the surrounding Compose LazyColumn at its boundaries.
+                                        ViewCompat.setNestedScrollingEnabled(this, true)
                                     }
                                 },
                                 update = { container ->
