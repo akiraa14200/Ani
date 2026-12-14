@@ -174,7 +174,7 @@ class MangaDetailsController :
         embeddedChapterList: Boolean = false,
     ) : super(bundle(manga?.id, fromCatalogue, smartSearchConfig, update, chapterListOnly, embeddedChapterList)) {
         this.shouldLockIfNeeded = shouldLockIfNeeded
-        this.presenter = MangaDetailsPresenter(manga?.id!!).apply { setCurrentManga(manga) }
+        this.presenter = MangaDetailsPresenter(manga?.id!!, forceFetchChapters = embeddedChapterList).apply { setCurrentManga(manga) }
     }
 
     constructor(
@@ -187,7 +187,7 @@ class MangaDetailsController :
         embeddedChapterList: Boolean = false,
     ) : super(bundle(mangaId, fromCatalogue, smartSearchConfig, update, chapterListOnly, embeddedChapterList)) {
         this.shouldLockIfNeeded = shouldLockIfNeeded
-        this.presenter = MangaDetailsPresenter(mangaId)
+        this.presenter = MangaDetailsPresenter(mangaId, forceFetchChapters = embeddedChapterList)
     }
 
     constructor(bundle: Bundle) : this(
