@@ -891,7 +891,7 @@ private enum class CatalogueDetailTab { Overview, Cast, Chapters, Status, Social
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun CatalogueDetail(
+internal fun CatalogueDetail(
     media: CatalogueManga,
     type: String,
     catalogueApi: AnilistCatalogueApi,
