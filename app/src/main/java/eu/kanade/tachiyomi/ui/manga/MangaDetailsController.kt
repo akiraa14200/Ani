@@ -221,6 +221,7 @@ class MangaDetailsController :
     private val embeddedChapterList = args.getBoolean(EMBEDDED_CHAPTER_LIST_EXTRA, false)
     var onChapterListStateChanged: ((Int, Int, Boolean, String?) -> Unit)? = null
     private var chapterListError: String? = null
+    private var embeddedRefreshInProgress = false
     private var trackingBottomSheet: TrackingBottomSheet? = null
     private var startingRangeChapterPos: Int? = null
     private var rangeMode: RangeMode? = null
@@ -317,7 +318,9 @@ class MangaDetailsController :
 
         presenter.onCreateLate()
         binding.swipeRefresh.isRefreshing = presenter.isLoading
-        binding.swipeRefresh.setOnRefreshListener { presenter.refreshAll() }
+        binding.swipeRefresh.setOnRefreshListener {
+            if (embeddedChapterList) refreshEmbeddedChapterList() else presenter.refreshAll()
+        }
         updateToolbarTitleAlpha()
         if (presenter.preferences.themeMangaDetails().get()) {
             setItemColors()
@@ -589,7 +592,9 @@ class MangaDetailsController :
     private fun setInsets(insets: WindowInsetsCompat, appbarHeight: Int, offset: Int) {
         val systemInsets = insets.ignoredSystemInsets
         val fabPadding = 72.dpToPx // FAB height (56dp) + margin (16dp)
-        binding.recycler.updatePaddingRelative(bottom = systemInsets.bottom + fabPadding)
+        binding.recycler.updatePaddingRelative(
+            bottom = systemInsets.bottom + if (embeddedChapterList) 8.dpToPx else fabPadding,
+        )
         binding.tabletRecycler.updatePaddingRelative(bottom = systemInsets.bottom)
         val tHeight = toolbarHeight.takeIf { it ?: 0 > 0 } ?: appbarHeight
         headerHeight = tHeight + systemInsets.top
@@ -940,6 +945,7 @@ class MangaDetailsController :
     fun updateChapters() {
         view ?: return
         binding.swipeRefresh.isRefreshing = presenter.isLoading
+        if (!presenter.isLoading) embeddedRefreshInProgress = false
         tabletAdapter?.notifyItemChanged(0)
         adapter?.setChapters(presenter.chapters)
         addMangaHeader()
@@ -954,7 +960,7 @@ class MangaDetailsController :
         onChapterListStateChanged?.invoke(
             presenter.allChapters.size,
             presenter.chapters.size,
-            presenter.isLoading,
+            presenter.isLoading || embeddedRefreshInProgress,
             chapterListError,
         )
     }
@@ -962,8 +968,13 @@ class MangaDetailsController :
     fun refreshEmbeddedChapterList() {
         if (!chapterListOnly) return
         chapterListError = null
+        embeddedRefreshInProgress = true
         dispatchChapterListState()
         presenter.refreshAll()
+    }
+
+    fun showEmbeddedChapterSortFilter() {
+        if (embeddedChapterList) showChapterFilter()
     }
 
     private fun addMangaHeader() {
