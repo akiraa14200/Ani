@@ -136,6 +136,9 @@ class HomeController : BaseComposeController() {
 
     private var embeddedChapterMangaId: Long? = null
     private var embeddedChapterController: MangaDetailsController? = null
+    // A Compose AndroidView can recreate its FrameLayout while the manga selection stays the same.
+    // Track the actual host so a new Conductor child router never remains empty.
+    private var embeddedChapterContainer: FrameLayout? = null
     private var activeProviderUrl: String? = null
 
     private fun attachChapterList(
@@ -145,7 +148,14 @@ class HomeController : BaseComposeController() {
         onStateChanged: (EmbeddedChapterListState) -> Unit,
     ) {
         val childRouter = getChildRouter(container, "catalogue-detail-chapters")
-        if (embeddedChapterMangaId != manga.id) {
+        val hostChanged = embeddedChapterContainer !== container
+        val needsController = hostChanged ||
+            embeddedChapterMangaId != manga.id ||
+            embeddedChapterController == null
+
+        if (needsController) {
+            // Do not rely on the manga ID alone: the previous AndroidView host may have
+            // been disposed, leaving its child router/controller attached to an old view.
             val controller = MangaDetailsController(
                 manga,
                 fromCatalogue = true,
@@ -159,6 +169,7 @@ class HomeController : BaseComposeController() {
             childRouter.setRoot(RouterTransaction.with(controller))
             embeddedChapterController = controller
             embeddedChapterMangaId = manga.id
+            embeddedChapterContainer = container
         } else {
             embeddedChapterController?.onChapterListStateChanged = { total, visible, loading, error ->
                 onStateChanged(EmbeddedChapterListState(total, visible, loading, error))
@@ -284,6 +295,7 @@ class HomeController : BaseComposeController() {
                     selectedChapterManga = null
                     embeddedChapterMangaId = null
                     embeddedChapterController = null
+                    embeddedChapterContainer = null
                 },
                 onRead = {
                     val linked = selectedChapterManga
