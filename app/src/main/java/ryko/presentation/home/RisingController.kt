@@ -362,7 +362,7 @@ internal fun RisingHomeSection(
                     Box(
                         modifier = Modifier
                             .align(Alignment.BottomStart)
-                            .offset(x = (-4).dp, y = 10.dp),
+                            .offset(x = (-4).dp, y = 18.dp),
                     ) {
                         Text(
                             text = rankText,
