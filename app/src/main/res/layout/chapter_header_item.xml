@@ -84,7 +84,7 @@
         android:background="@drawable/round_ripple"
         android:padding="12dp"
         android:src="@drawable/ic_refresh_24dp"
-        android:contentDescription="@string/refresh"
+        android:contentDescription="Refresh chapters"
         app:tint="?attr/colorSecondary"
         app:layout_constraintBottom_toBottomOf="@id/chapters_title"
         app:layout_constraintEnd_toStartOf="@id/filter_button"
@@ -117,7 +117,7 @@
         android:textColor="@color/material_on_background_disabled"
         app:layout_constraintBaseline_toBaselineOf="@id/chapters_title"
         app:layout_constraintBottom_toBottomOf="@id/filter_button"
-        app:layout_constraintEnd_toStartOf="@id/filter_button"
+        app:layout_constraintEnd_toStartOf="@id/refresh_button"
         app:layout_constraintStart_toEndOf="@+id/chapters_title"
         app:layout_constraintTop_toTopOf="@id/filter_button" />
 </androidx.constraintlayout.widget.ConstraintLayout>
