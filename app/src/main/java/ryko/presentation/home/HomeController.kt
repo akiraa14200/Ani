@@ -164,6 +164,49 @@ class HomeController : BaseComposeController() {
         embeddedChapterController?.showEmbeddedChapterSortFilter()
     }
 
+    private val mangaLinksHandler by lazy { Injekt.get<DatabaseHandler>() }
+    private val linkedMangaInteractor by lazy { Injekt.get<GetManga>() }
+    private val linkedSourceManager by lazy { Injekt.get<SourceManager>() }
+
+    private data class LinkedMangaRecord(
+        val mangaId: Long,
+        val sourceId: Long,
+        val createdAt: Long,
+    )
+
+    private suspend fun findLinkedManga(mediaId: Long): Manga? {
+        val link = mangaLinksHandler.awaitOneOrNull {
+            ryko_manga_linksQueries.selectByAniListMediaId(mediaId) { _, _, mangaId, sourceId, _, _, _, createdAt, _ ->
+                LinkedMangaRecord(mangaId, sourceId, createdAt)
+            }
+        } ?: return null
+        if (linkedSourceManager.get(link.sourceId) !is CatalogueSource) return null
+        return linkedMangaInteractor.awaitById(link.mangaId)?.takeIf { it.source == link.sourceId }
+    }
+
+    private suspend fun saveLinkedManga(mediaId: Long, manga: Manga) {
+        val mangaId = manga.id ?: return
+        val now = System.currentTimeMillis()
+        val existing = mangaLinksHandler.awaitOneOrNull {
+            ryko_manga_linksQueries.selectByAniListMediaId(mediaId) { _, _, localId, sourceId, _, _, _, createdAt, _ ->
+                LinkedMangaRecord(localId, sourceId, createdAt)
+            }
+        }
+        val sourceName = linkedSourceManager.getOrStub(manga.source).name
+        mangaLinksHandler.await(inTransaction = true) {
+            ryko_manga_linksQueries.insert(
+                anilistMediaId = mediaId,
+                mangaId = mangaId,
+                sourceId = manga.source,
+                sourceUrl = manga.url,
+                sourceTitle = manga.title,
+                sourceName = sourceName,
+                createdAt = existing?.createdAt ?: now,
+                updatedAt = now,
+            )
+        }
+    }
+
     private val catalogueApi by lazy {
         AnilistCatalogueApi(Injekt.get<NetworkHelper>().client, Injekt.get<Json>())
     }
@@ -185,6 +228,11 @@ class HomeController : BaseComposeController() {
         var selectedChapterManga by remember { mutableStateOf<Manga?>(null) }
 
         val selected = selectedMedia
+        LaunchedEffect(selected?.id) {
+            selectedChapterManga = selected?.let { media ->
+                runCatching { findLinkedManga(media.id) }.getOrNull()
+            }
+        }
         if (selected != null) {
             CatalogueDetail(
                 media = selected,
@@ -196,8 +244,19 @@ class HomeController : BaseComposeController() {
                     embeddedChapterMangaId = null
                     embeddedChapterController = null
                 },
-                onRead = { showReadPicker = true },
-                onFindChapters = { showFindChaptersPicker = true },
+                onRead = {
+                    val linked = selectedChapterManga
+                    if (linked != null) {
+                        router.pushController(
+                            MangaDetailsController(linked, fromCatalogue = true, chapterListOnly = true).withFadeTransaction(),
+                        )
+                    } else {
+                        showReadPicker = true
+                    }
+                },
+                onFindChapters = {
+                    if (selectedChapterManga == null) showFindChaptersPicker = true
+                },
                 selectedChapterManga = selectedChapterManga,
                 onChapterHostReady = ::attachChapterList,
                 chapterListRefresh = ::refreshEmbeddedChapterList,
@@ -212,6 +271,8 @@ class HomeController : BaseComposeController() {
                         showFindChaptersPicker = false
                     },
                     onMangaSelected = { sourceManga ->
+                        runCatching { saveLinkedManga(selected.id, sourceManga) }
+                        selectedChapterManga = sourceManga
                         val isFindChaptersAction = showFindChaptersPicker
                         showReadPicker = false
                         showFindChaptersPicker = false
