@@ -1330,7 +1330,7 @@ private fun CatalogueDetail(
                                                 TextButton(onClick = onFindChapters) { Text("Change") }
                                             }
                                         }
-                                        if (!chaptersRequested || (chapterListState.isLoading && chapterListState.totalCount == 0)) {
+                                        if (chaptersRequested && chapterListState.isLoading && chapterListState.totalCount == 0) {
                                     repeat(5) { index ->
                                         Surface(
                                             modifier = Modifier.fillMaxWidth(),
