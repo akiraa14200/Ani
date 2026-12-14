@@ -444,7 +444,45 @@ class AnilistCatalogueApi(client: OkHttpClient, private val json: Json) {
         """.trimIndent()
 
         private val BY_IDS_QUERY = """
-            query RykoHomeBanners(${'    }
+            query RykoHomeBanners(${'$'}type: MediaType!, ${'$'}ids: [Int]) {
+              Page(perPage: 50) {
+                media(type: ${'$'}type, id_in: ${'$'}ids, isAdult: false) {
+                  id
+                  title { userPreferred romaji english native }
+                  coverImage { large }
+                  bannerImage
+                }
+              }
+            }
+        """.trimIndent()
+
+        private val BY_MAL_IDS_QUERY = """
+            query RykoRisingByMalIds(${'$'}type: MediaType!, ${'$'}ids: [Int]) {
+              Page(perPage: 50) {
+                media(type: ${'$'}type, idMal_in: ${'$'}ids, isAdult: false) {
+                  id
+                  idMal
+                  type
+                  title { userPreferred romaji english native }
+                  coverImage { large extraLarge }
+                  bannerImage
+                  description(asHtml: false)
+                  format
+                  status
+                  averageScore
+                  episodes
+                  chapters
+                  genres
+                  startDate { year }
+                  synonyms
+                  externalLinks { site url type }
+                  trailer { id site }
+                  nextAiringEpisode { airingAt episode }
+                }
+              }
+            }
+        """.trimIndent()
+    }
 }
 
 data class CataloguePage(val media: List<CatalogueManga>, val hasNextPage: Boolean)
