@@ -287,6 +287,7 @@ private fun AniListHomeFeed(
     val trending = feedState.trending
     val popular = feedState.popular
     val updated = feedState.updated
+    val rising = feedState.rising
     val slides = feedState.slides
     val airingEpisodes = feedState.airingEpisodes
     val airingLoading = feedState.airingLoading
@@ -297,7 +298,7 @@ private fun AniListHomeFeed(
     val refreshToken = feedState.refreshToken
 
     suspend fun load(force: Boolean) {
-        val initial = trending.isEmpty() && popular.isEmpty() && updated.isEmpty()
+        val initial = trending.isEmpty() && popular.isEmpty() && updated.isEmpty() && rising.isEmpty()
         if (initial) feedState.loading = true else feedState.refreshing = true
         feedState.error = null
         val failures = mutableListOf<String>()
@@ -322,7 +323,7 @@ private fun AniListHomeFeed(
                 .onFailure { feedState.airingEpisodes = emptyList() }
             feedState.airingLoading = false
         }
-        feedState.error = failures.takeIf { it.size == 3 }?.joinToString("\n")
+        feedState.error = failures.takeIf { it.size == 4 }?.joinToString("\n")
         feedState.loading = false
         feedState.refreshing = false
     }
