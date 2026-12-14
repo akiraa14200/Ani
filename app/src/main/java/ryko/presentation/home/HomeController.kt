@@ -1264,29 +1264,28 @@ private fun CatalogueDetail(
             }
             CatalogueDetailTab.Chapters -> {
                 item(key = "detail-chapters-${media.id}") {
-                    Surface(
-                        Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                        shape = RoundedCornerShape(22.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .fillParentMaxHeight()
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
                     ) {
                         Column(
-                            Modifier.fillMaxWidth().padding(20.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            Modifier.fillMaxWidth().weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             Text(
-                                if (isManga) "Read chapters" else "Episode information",
+                                if (isManga) "Chapters" else "Episodes",
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold,
                             )
-                            Text(
-                                if (isManga) {
-                                    "Find this title across your installed manga extensions and open its chapter list."
-                                } else {
-                                    "Total episodes: ${media.episodes?.toString() ?: "Not announced"}"
-                                },
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
+                            if (!isManga) {
+                                Text(
+                                    "Total episodes: ${media.episodes?.toString() ?: "Not announced"}",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                            }
                             if (isManga) {
                                 val chapterManga = selectedChapterManga
                                 if (chapterManga == null) {
@@ -1371,7 +1370,8 @@ private fun CatalogueDetail(
                                         AndroidView(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .height(560.dp),
+                                                .weight(1f)
+                                                .heightIn(min = 280.dp),
                                             factory = { context -> FrameLayout(context).apply { id = android.view.View.generateViewId() } },
                                             update = { container ->
                                                 onChapterHostReady(container, chapterManga) { state ->
