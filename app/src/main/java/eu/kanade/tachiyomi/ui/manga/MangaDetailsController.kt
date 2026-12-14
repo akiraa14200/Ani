@@ -171,7 +171,8 @@ class MangaDetailsController :
         update: Boolean = false,
         shouldLockIfNeeded: Boolean = false,
         chapterListOnly: Boolean = false,
-    ) : super(bundle(manga?.id, fromCatalogue, smartSearchConfig, update, chapterListOnly)) {
+        embeddedChapterList: Boolean = false,
+    ) : super(bundle(manga?.id, fromCatalogue, smartSearchConfig, update, chapterListOnly, embeddedChapterList)) {
         this.shouldLockIfNeeded = shouldLockIfNeeded
         this.presenter = MangaDetailsPresenter(manga?.id!!).apply { setCurrentManga(manga) }
     }
@@ -183,7 +184,8 @@ class MangaDetailsController :
         update: Boolean = false,
         shouldLockIfNeeded: Boolean = false,
         chapterListOnly: Boolean = false,
-    ) : super(bundle(mangaId, fromCatalogue, smartSearchConfig, update, chapterListOnly)) {
+        embeddedChapterList: Boolean = false,
+    ) : super(bundle(mangaId, fromCatalogue, smartSearchConfig, update, chapterListOnly, embeddedChapterList)) {
         this.shouldLockIfNeeded = shouldLockIfNeeded
         this.presenter = MangaDetailsPresenter(mangaId)
     }
@@ -192,6 +194,7 @@ class MangaDetailsController :
         bundle.getLong(Constants.MANGA_EXTRA),
         fromCatalogue = bundle.getBoolean(FROM_CATALOGUE_EXTRA, false),
         chapterListOnly = bundle.getBoolean(CHAPTER_LIST_ONLY_EXTRA, false),
+        embeddedChapterList = bundle.getBoolean(EMBEDDED_CHAPTER_LIST_EXTRA, false),
     ) {
         val notificationId = bundle.getInt("notificationId", -1)
         val context = applicationContext ?: return
@@ -215,6 +218,9 @@ class MangaDetailsController :
     val shouldLockIfNeeded: Boolean
     val fromCatalogue = args.getBoolean(FROM_CATALOGUE_EXTRA, false)
     private val chapterListOnly = args.getBoolean(CHAPTER_LIST_ONLY_EXTRA, false)
+    private val embeddedChapterList = args.getBoolean(EMBEDDED_CHAPTER_LIST_EXTRA, false)
+    var onChapterListStateChanged: ((Int, Int, Boolean, String?) -> Unit)? = null
+    private var chapterListError: String? = null
     private var trackingBottomSheet: TrackingBottomSheet? = null
     private var startingRangeChapterPos: Int? = null
     private var rangeMode: RangeMode? = null
@@ -587,7 +593,7 @@ class MangaDetailsController :
         binding.tabletRecycler.updatePaddingRelative(bottom = systemInsets.bottom)
         val tHeight = toolbarHeight.takeIf { it ?: 0 > 0 } ?: appbarHeight
         headerHeight = tHeight + systemInsets.top
-        if (chapterListOnly) {
+        if (chapterListOnly && !embeddedChapterList) {
             binding.recycler.updatePaddingRelative(top = headerHeight + 4.dpToPx)
         }
         binding.swipeRefresh.setProgressViewOffset(false, (-40).dpToPx, headerHeight + offset)
@@ -824,7 +830,9 @@ class MangaDetailsController :
     }
 
     fun showError(message: String) {
+        chapterListError = message
         binding.swipeRefresh.isRefreshing = presenter.isLoading
+        dispatchChapterListState()
         view?.snack(message)
     }
 
@@ -905,6 +913,7 @@ class MangaDetailsController :
         tabletAdapter?.notifyItemChanged(0)
         addMangaHeader()
         updateMenuVisibility(activityBinding?.toolbar?.menu)
+        dispatchChapterListState()
     }
 
     fun updateFab() {
@@ -937,6 +946,24 @@ class MangaDetailsController :
         updateFab()
         colorToolbar(binding.recycler.canScrollVertically(-1))
         updateMenuVisibility(activityBinding?.toolbar?.menu)
+        dispatchChapterListState()
+    }
+
+    private fun dispatchChapterListState() {
+        if (!chapterListOnly) return
+        onChapterListStateChanged?.invoke(
+            presenter.allChapters.size,
+            presenter.chapters.size,
+            presenter.isLoading,
+            chapterListError,
+        )
+    }
+
+    fun refreshEmbeddedChapterList() {
+        if (!chapterListOnly) return
+        chapterListError = null
+        dispatchChapterListState()
+        presenter.refreshAll()
     }
 
     private fun addMangaHeader() {
@@ -1982,6 +2009,7 @@ class MangaDetailsController :
 
         const val FROM_CATALOGUE_EXTRA = "from_catalogue"
         const val CHAPTER_LIST_ONLY_EXTRA = "chapter_list_only"
+        const val EMBEDDED_CHAPTER_LIST_EXTRA = "embedded_chapter_list"
 
         private enum class RangeMode {
             Download,
@@ -1996,12 +2024,14 @@ class MangaDetailsController :
             smartSearchConfig: BrowseController.SmartSearchConfig? = null,
             update: Boolean = false,
             chapterListOnly: Boolean = false,
+            embeddedChapterList: Boolean = false,
         ) = Bundle().apply {
             putLong(Constants.MANGA_EXTRA, mangaId ?: 0)
             putBoolean(FROM_CATALOGUE_EXTRA, fromCatalogue)
             putParcelable(SMART_SEARCH_CONFIG_EXTRA, smartSearchConfig)
             putBoolean(UPDATE_EXTRA, update)
             putBoolean(CHAPTER_LIST_ONLY_EXTRA, chapterListOnly)
+            putBoolean(EMBEDDED_CHAPTER_LIST_EXTRA, embeddedChapterList)
         }
     }
 
