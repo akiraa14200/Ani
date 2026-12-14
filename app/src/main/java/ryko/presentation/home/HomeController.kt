@@ -1324,8 +1324,6 @@ private fun CatalogueDetail(
                                                     onClick = { chaptersRequested = true },
                                                     contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
                                                 ) {
-                                                    Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                                                    Spacer(Modifier.width(6.dp))
                                                     Text("Load")
                                                 }
                                             } else {
