@@ -81,6 +81,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
 import android.widget.FrameLayout
 import coil3.compose.AsyncImage
 import eu.kanade.tachiyomi.data.track.anilist.AnilistCatalogueApi
@@ -112,20 +114,46 @@ import ryko.presentation.components.RykoSectionDivider
 
 private enum class HomeMode { Anime, Manga }
 
+private data class EmbeddedChapterListState(
+    val totalCount: Int = 0,
+    val visibleCount: Int = 0,
+    val isLoading: Boolean = true,
+    val error: String? = null,
+)
+
 class HomeController : BaseComposeController() {
 
     private var embeddedChapterMangaId: Long? = null
+    private var embeddedChapterController: MangaDetailsController? = null
 
-    private fun attachChapterList(container: FrameLayout, manga: Manga) {
+    private fun attachChapterList(
+        container: FrameLayout,
+        manga: Manga,
+        onStateChanged: (EmbeddedChapterListState) -> Unit,
+    ) {
         val childRouter = getChildRouter(container, "catalogue-detail-chapters")
         if (embeddedChapterMangaId != manga.id) {
-            childRouter.setRoot(
-                RouterTransaction.with(
-                    MangaDetailsController(manga, fromCatalogue = true, chapterListOnly = true),
-                ),
+            val controller = MangaDetailsController(
+                manga,
+                fromCatalogue = true,
+                chapterListOnly = true,
+                embeddedChapterList = true,
             )
+            controller.onChapterListStateChanged = { total, visible, loading, error ->
+                onStateChanged(EmbeddedChapterListState(total, visible, loading, error))
+            }
+            childRouter.setRoot(RouterTransaction.with(controller))
+            embeddedChapterController = controller
             embeddedChapterMangaId = manga.id
+        } else {
+            embeddedChapterController?.onChapterListStateChanged = { total, visible, loading, error ->
+                onStateChanged(EmbeddedChapterListState(total, visible, loading, error))
+            }
         }
+    }
+
+    private fun refreshEmbeddedChapterList() {
+        embeddedChapterController?.refreshEmbeddedChapterList()
     }
 
     private val catalogueApi by lazy {
@@ -158,11 +186,13 @@ class HomeController : BaseComposeController() {
                     selectedMedia = null
                     selectedChapterManga = null
                     embeddedChapterMangaId = null
+                    embeddedChapterController = null
                 },
                 onRead = { showReadPicker = true },
                 onFindChapters = { showFindChaptersPicker = true },
                 selectedChapterManga = selectedChapterManga,
                 onChapterHostReady = ::attachChapterList,
+                chapterListRefresh = ::refreshEmbeddedChapterList,
             )
             if ((showReadPicker || showFindChaptersPicker) && selectedMediaType == "MANGA") {
                 ExtensionReadPicker(
@@ -891,8 +921,10 @@ private fun CatalogueDetail(
     onRead: () -> Unit,
     onFindChapters: () -> Unit,
     selectedChapterManga: Manga?,
-    onChapterHostReady: (FrameLayout, Manga) -> Unit,
+    onChapterHostReady: (FrameLayout, Manga, (EmbeddedChapterListState) -> Unit) -> Unit,
+    chapterListRefresh: () -> Unit,
 ) {
+    var chapterListState by remember(media.id) { mutableStateOf(EmbeddedChapterListState()) }
     var synopsisExpanded by rememberSaveable(media.id) { mutableStateOf(false) }
     var selectedTab by rememberSaveable(media.id) { mutableStateOf(CatalogueDetailTab.Overview) }
     var cast by remember(media.id) { mutableStateOf<List<CatalogueCharacterEdge>>(emptyList()) }
@@ -1253,15 +1285,75 @@ private fun CatalogueDetail(
                                         Text("Find chapters")
                                     }
                                 } else {
-                                    Text(
-                                        "Chapters from ${chapterManga.title}",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Text(
+                                                "Chapters from ${chapterManga.title}",
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                            Text(
+                                                when {
+                                                    chapterListState.isLoading && chapterListState.totalCount == 0 -> "Connecting to extension…"
+                                                    chapterListState.totalCount == 0 -> "No chapters loaded"
+                                                    chapterListState.visibleCount != chapterListState.totalCount ->
+                                                        "${chapterListState.totalCount} total • ${chapterListState.visibleCount} shown"
+                                                    else -> "${chapterListState.totalCount} chapters"
+                                                },
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                        IconButton(onClick = chapterListRefresh, enabled = !chapterListState.isLoading) {
+                                            Icon(Icons.Default.Refresh, contentDescription = "Refresh chapters")
+                                        }
+                                    }
+                                    if (chapterListState.isLoading && chapterListState.totalCount == 0) {
+                                        Row(
+                                            Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                                            horizontalArrangement = Arrangement.Center,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                                            Spacer(Modifier.width(10.dp))
+                                            Text("Fetching chapters from the selected extension…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
+                                    chapterListState.error?.let { message ->
+                                        Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                                        TextButton(onClick = chapterListRefresh) { Text("Try again") }
+                                    }
+                                    if (!chapterListState.isLoading && chapterListState.totalCount == 0 && chapterListState.error == null) {
+                                        Text(
+                                            "This extension has not returned any chapters yet. Try refreshing or choose another entry.",
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                        )
+                                    }
+                                    if (chapterListState.totalCount > 0 && chapterListState.visibleCount == 0) {
+                                        Text(
+                                            "No chapters match the current filters.",
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            style = MaterialTheme.typography.bodySmall,
+                                        )
+                                    }
                                     AndroidView(
-                                        modifier = Modifier.fillMaxWidth().heightIn(min = 420.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(560.dp)
+                                            .nestedScroll(rememberNestedScrollInteropConnection()),
                                         factory = { context -> FrameLayout(context).apply { id = android.view.View.generateViewId() } },
-                                        update = { container -> onChapterHostReady(container, chapterManga) },
+                                        update = { container ->
+                                            onChapterHostReady(container, chapterManga) { state ->
+                                                chapterListState = state
+                                            }
+                                        },
                                     )
                                     TextButton(onClick = onFindChapters) {
                                         Text("Choose another extension entry")
