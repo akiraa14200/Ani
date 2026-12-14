@@ -522,6 +522,9 @@ class MangaDetailsController :
         adapter = MangaDetailsAdapter(this)
 
         binding.recycler.adapter = adapter
+        // In the embedded catalogue tab, let the native RecyclerView own vertical chapter scrolling.
+        // This prevents the outer Compose LazyColumn from competing for the same drag/fling stream.
+        if (embeddedChapterList) binding.recycler.isNestedScrollingEnabled = false
         adapter?.isSwipeEnabled = true
         binding.recycler.layoutManager = LinearLayoutManagerAccurateOffset(view.context)
         binding.recycler.addItemDecoration(ChapterGroupDecoration(view.context, adapter!!))
@@ -991,14 +994,15 @@ class MangaDetailsController :
 
     private fun addMangaHeader() {
         if (chapterListOnly) {
-            // The embedded chapter tab uses the real native chapter header item.
-            // It scrolls as part of the same RecyclerView as the real chapter rows.
-            tabletAdapter?.removeAllScrollableHeaders()
-            adapter?.removeAllScrollableHeaders()
-            presenter.headerItem.apply {
+            // Keep one stable native header in the same adapter as the chapter rows.
+            // Repeated chapter refreshes must not remove/reinsert it.
+            val header = presenter.headerItem.apply {
                 isChapterHeader = true
                 isLocked = presenter.isLockedFromSearch
-            }.also { adapter?.addScrollableHeader(it) }
+            }
+            if (adapter?.scrollableHeaders?.none { it is MangaHeaderItem && it.isChapterHeader } == true) {
+                adapter?.addScrollableHeader(header)
+            }
             return
         }
         val tabletHeader = presenter.tabletChapterHeaderItem
