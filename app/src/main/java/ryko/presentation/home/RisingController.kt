@@ -93,7 +93,7 @@ class RisingController : BaseComposeController() {
             loading = true
             loadError = null
             runCatching {
-                catalogueApi.getRisingMedia(category.apiValue, period.apiValue)
+                catalogueApi.getRisingMedia(category.apiValue, period.apiValue, forceRefresh = refreshToken > 0)
             }.onSuccess {
                 risingItems = it
             }.onFailure {
