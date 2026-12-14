@@ -250,7 +250,7 @@ class MangaDetailsPresenter(
             .launchIn(presenterScope)
 
         val fetchMangaNeeded = !manga.initialized
-        val fetchChaptersNeeded = runBlocking { getChaptersNow() }.isEmpty()
+        val fetchChaptersNeeded = embeddedChapterList || runBlocking { getChaptersNow() }.isEmpty()
 
         presenterScope.launch {
             isLoading = true
