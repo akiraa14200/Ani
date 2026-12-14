@@ -1412,23 +1412,28 @@ private fun CatalogueDetail(
                                     if (chapterListState.totalCount > 0 && chapterListState.visibleCount == 0) {
                                         Text("No chapters match the current filters.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                                     }
-                                    if (chapterListState.totalCount > 0 || chapterListState.isLoading) {
-                                        Surface(
-                                            modifier = Modifier.fillMaxWidth().weight(1f),
-                                            shape = RoundedCornerShape(24.dp),
-                                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                            tonalElevation = 1.dp,
-                                        ) {
-                                            AndroidView(
-                                                modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 6.dp),
-                                                factory = { context -> FrameLayout(context).apply { id = android.view.View.generateViewId() } },
-                                                update = { container ->
-                                                    onChapterHostReady(container, chapterManga) { state ->
-                                                        chapterListState = state
-                                                    }
-                                                },
-                                            )
-                                        }
+                                    // Mount the real extension-backed RecyclerView only after Load is tapped.
+                                    // It owns the chapter scrolling; nested-scroll interop lets it cooperate
+                                    // with the surrounding Compose detail page without clipping the list.
+                                    if (chaptersRequested) {
+                                        AndroidView(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .weight(1f)
+                                                .nestedScroll(rememberNestedScrollInteropConnection()),
+                                            factory = { context ->
+                                                FrameLayout(context).apply {
+                                                    id = android.view.View.generateViewId()
+                                                    clipChildren = false
+                                                    clipToPadding = false
+                                                }
+                                            },
+                                            update = { container ->
+                                                onChapterHostReady(container, chapterManga) { state ->
+                                                    chapterListState = state
+                                                }
+                                            },
+                                        )
                                     }
                                     TextButton(onClick = onFindChapters) {
                                         Text("Choose another extension entry")
