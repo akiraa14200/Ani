@@ -145,6 +145,7 @@ class HomeController : BaseComposeController() {
         var selectedMedia by remember { mutableStateOf<CatalogueManga?>(null) }
         var selectedMediaType by remember { mutableStateOf("ANIME") }
         var showReadPicker by remember { mutableStateOf(false) }
+        var showFindChaptersPicker by remember { mutableStateOf(false) }
         var selectedChapterManga by remember { mutableStateOf<Manga?>(null) }
 
         val selected = selectedMedia
@@ -159,17 +160,32 @@ class HomeController : BaseComposeController() {
                     embeddedChapterMangaId = null
                 },
                 onRead = { showReadPicker = true },
+                onFindChapters = { showFindChaptersPicker = true },
                 selectedChapterManga = selectedChapterManga,
                 onChapterHostReady = ::attachChapterList,
             )
-            if (showReadPicker && selectedMediaType == "MANGA") {
+            if ((showReadPicker || showFindChaptersPicker) && selectedMediaType == "MANGA") {
                 ExtensionReadPicker(
                     title = selected.title.userPreferred,
                     alternativeTitles = listOfNotNull(selected.title.english, selected.title.romaji, selected.title.native),
-                    onDismiss = { showReadPicker = false },
-                    onMangaSelected = { sourceManga ->
+                    onDismiss = {
                         showReadPicker = false
-                        selectedChapterManga = sourceManga
+                        showFindChaptersPicker = false
+                    },
+                    onMangaSelected = { sourceManga ->
+                        val isFindChaptersAction = showFindChaptersPicker
+                        showReadPicker = false
+                        showFindChaptersPicker = false
+                        if (isFindChaptersAction) {
+                            // Find Chapters embeds the selected source's live chapter list in the AniList tab.
+                            selectedChapterManga = sourceManga
+                        } else {
+                            // Read keeps the original separate Manga Details / Chapters destination.
+                            router.pushController(
+                                MangaDetailsController(sourceManga, fromCatalogue = true, chapterListOnly = true)
+                                    .withFadeTransaction(),
+                            )
+                        }
                     },
                 )
             }
@@ -873,6 +889,7 @@ private fun CatalogueDetail(
     catalogueApi: AnilistCatalogueApi,
     onBack: () -> Unit,
     onRead: () -> Unit,
+    onFindChapters: () -> Unit,
     selectedChapterManga: Manga?,
     onChapterHostReady: (FrameLayout, Manga) -> Unit,
 ) {
@@ -1230,7 +1247,7 @@ private fun CatalogueDetail(
                             if (isManga) {
                                 val chapterManga = selectedChapterManga
                                 if (chapterManga == null) {
-                                    Button(onClick = onRead, modifier = Modifier.fillMaxWidth()) {
+                                    Button(onClick = onFindChapters, modifier = Modifier.fillMaxWidth()) {
                                         Icon(Icons.Default.BookmarkBorder, contentDescription = null)
                                         Spacer(Modifier.width(8.dp))
                                         Text("Find chapters")
@@ -1246,7 +1263,7 @@ private fun CatalogueDetail(
                                         factory = { context -> FrameLayout(context).apply { id = android.view.View.generateViewId() } },
                                         update = { container -> onChapterHostReady(container, chapterManga) },
                                     )
-                                    TextButton(onClick = onRead) {
+                                    TextButton(onClick = onFindChapters) {
                                         Text("Choose another extension entry")
                                     }
                                 }
