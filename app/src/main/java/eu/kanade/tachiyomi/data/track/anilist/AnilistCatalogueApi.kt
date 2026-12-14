@@ -54,8 +54,6 @@ class AnilistCatalogueApi(client: OkHttpClient, private val json: Json) {
 
     private val cache = ConcurrentHashMap<String, CachedDiscover>()
     private val locks = ConcurrentHashMap<String, Mutex>()
-    private val risingCache = ConcurrentHashMap<String, CachedRising>()
-    private val risingLocks = ConcurrentHashMap<String, Mutex>()
 
     suspend fun getMangaPage(page: Int, search: String? = null): CataloguePage = withIOContext {
         val payload = buildJsonObject {
@@ -352,6 +350,8 @@ class AnilistCatalogueApi(client: OkHttpClient, private val json: Json) {
         private const val TENRAI_API_URL = "https://api.tenrai.org/v1"
         private const val CACHE_TTL = 30 * 60 * 1000L
         private const val RISING_CACHE_TTL = 30 * 60 * 1000L
+        private val risingCache = ConcurrentHashMap<String, CachedRising>()
+        private val risingLocks = ConcurrentHashMap<String, Mutex>()
 
 
         private val CHARACTER_QUERY = """
