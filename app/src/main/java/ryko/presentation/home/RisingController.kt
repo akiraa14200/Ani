@@ -1,434 +1,310 @@
 package ryko.presentation.home
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.Text
-import androidx.compose.material3.Button
-import androidx.compose.material3.Surface
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Sort
+import androidx.compose.material.icons.filled.ViewList
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import eu.kanade.tachiyomi.R
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
-import coil3.compose.AsyncImage
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import eu.kanade.tachiyomi.ui.base.controller.BaseComposeController
-import eu.kanade.tachiyomi.data.track.anilist.CatalogueManga
+import coil3.compose.AsyncImage
 import eu.kanade.tachiyomi.data.track.anilist.AnilistCatalogueApi
+import eu.kanade.tachiyomi.data.track.anilist.CatalogueManga
 import eu.kanade.tachiyomi.data.track.anilist.RisingCatalogueItem
 import eu.kanade.tachiyomi.network.NetworkHelper
+import eu.kanade.tachiyomi.ui.base.controller.BaseComposeController
+import eu.kanade.tachiyomi.ui.manga.MangaDetailsController
+import eu.kanade.tachiyomi.util.view.withFadeTransaction
 import kotlinx.serialization.json.Json
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
-private enum class RisingPeriod(val apiValue: String) {
-    Weekly("7d"), Monthly("30d")
+private enum class RisingPeriod(val label: String, val apiValue: String) { Weekly("Weekly", "7d"), Monthly("Monthly", "30d") }
+private enum class RisingCategory(val label: String, val apiValue: String, val mediaType: String) {
+    Anime("Anime", "ANIME", "ANIME"), Manga("Manga", "MANGA", "MANGA"),
+    Manhwa("Manhwa", "MANHWA", "MANGA"), Manhua("Manhua", "MANHUA", "MANGA")
 }
-private enum class RisingCategory(val label: String, val apiValue: String) {
-    Anime("Anime", "ANIME"),
-    Manga("Manga", "MANGA"),
-    Manhwa("Manhwa", "MANHWA"),
-    Manhua("Manhua", "MANHUA"),
-}
+private enum class RisingSort(val label: String) { Rank("Ranking"), Growth("Growth"), Title("Title A–Z") }
+private enum class RisingLayout { List, Grid }
 
 class RisingController : BaseComposeController() {
-    private val catalogueApi by lazy {
-        AnilistCatalogueApi(Injekt.get<NetworkHelper>().client, Injekt.get<Json>())
-    }
+    private val catalogueApi by lazy { AnilistCatalogueApi(Injekt.get<NetworkHelper>().client, Injekt.get<Json>()) }
 
-    @OptIn(ExperimentalMaterial3ExpressiveApi::class)
+    @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
     @Composable
     override fun ScreenContent() {
         var period by rememberSaveable { mutableStateOf(RisingPeriod.Monthly) }
         var category by rememberSaveable { mutableStateOf(RisingCategory.Manhwa) }
-        var risingItems by remember { mutableStateOf<List<RisingCatalogueItem>>(emptyList()) }
+        var entries by remember { mutableStateOf<List<RisingCatalogueItem>>(emptyList()) }
         var loading by remember { mutableStateOf(true) }
-        var loadError by remember { mutableStateOf<String?>(null) }
-        var refreshToken by remember { mutableStateOf(0) }
+        var refreshing by remember { mutableStateOf(false) }
+        var error by remember { mutableStateOf<String?>(null) }
+        var refreshKey by remember { mutableIntStateOf(0) }
+        var query by rememberSaveable { mutableStateOf("") }
+        var sort by rememberSaveable { mutableStateOf(RisingSort.Rank) }
+        var layout by rememberSaveable { mutableStateOf(RisingLayout.List) }
+        var sortMenu by remember { mutableStateOf(false) }
+        var selected by remember { mutableStateOf<CatalogueManga?>(null) }
+        var readPicker by remember { mutableStateOf(false) }
+        val listState = rememberLazyListState()
 
-        LaunchedEffect(period, category, refreshToken) {
-            loading = true
-            loadError = null
-            runCatching {
-                catalogueApi.getRisingMedia(category.apiValue, period.apiValue, forceRefresh = refreshToken > 0)
-            }.onSuccess {
-                risingItems = it
-            }.onFailure {
-                loadError = it.message ?: "Unable to load Rising rankings."
-            }
+        LaunchedEffect(period, category, refreshKey) {
+            val hasData = entries.isNotEmpty()
+            loading = !hasData
+            refreshing = hasData
+            error = null
+            runCatching { catalogueApi.getRisingMedia(category.apiValue, period.apiValue, forceRefresh = refreshKey > 0) }
+                .onSuccess { entries = it }
+                .onFailure { error = it.message ?: "Unable to load Rising rankings." }
             loading = false
+            refreshing = false
         }
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+        val visible = remember(entries, query, sort) {
+            val filtered = entries.filter { query.isBlank() || it.media.title.userPreferred.contains(query.trim(), true) }
+            when (sort) {
+                RisingSort.Rank -> filtered
+                RisingSort.Growth -> filtered.sortedByDescending { it.growth }
+                RisingSort.Title -> filtered.sortedBy { it.media.title.userPreferred.lowercase() }
+            }
+        }
+
+        selected?.let { media ->
+            CatalogueDetail(
+                media = media, type = category.mediaType, catalogueApi = catalogueApi,
+                onBack = { selected = null }, onRead = { readPicker = true },
+            )
+            if (readPicker && category.mediaType == "MANGA") {
+                ExtensionReadPicker(
+                    title = media.title.userPreferred,
+                    alternativeTitles = listOfNotNull(media.title.english, media.title.romaji, media.title.native),
+                    onDismiss = { readPicker = false },
+                    onMangaSelected = { manga ->
+                        readPicker = false
+                        router.pushController(MangaDetailsController(manga, fromCatalogue = true, chapterListOnly = true).withFadeTransaction())
+                    },
+                )
+            }
+            return
+        }
+
+        PullToRefreshBox(
+            isRefreshing = refreshing,
+            onRefresh = { refreshKey++ },
+            modifier = Modifier.fillMaxSize(),
+            indicator = {
+                Box(Modifier.align(Alignment.TopCenter).padding(top = 12.dp).size(48.dp), contentAlignment = Alignment.Center) {
+                    CircularWavyProgressIndicator(Modifier.size(38.dp), color = MaterialTheme.colorScheme.primary)
+                }
+            },
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).navigationBarsPadding(),
+                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                androidx.compose.material3.IconButton(onClick = { router.popCurrentController() }) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                }
-                Text("RYKO", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.weight(1f))
-                Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    "RISING.",
-                    style = MaterialTheme.typography.displaySmall,
-                    fontWeight = FontWeight.Black,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                Text(
-                    "DISCOVER WHAT'S TAKING OVER",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    "The titles gaining momentum across the community.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                RisingPeriod.entries.forEachIndexed { index, item ->
-                    SegmentedButton(
-                        selected = period == item,
-                        onClick = { period = item },
-                        shape = SegmentedButtonDefaults.itemShape(index, RisingPeriod.entries.size),
-                        label = { Text(if (item == RisingPeriod.Weekly) "Weekly" else "Monthly") },
-                    )
-                }
-            }
-
-            androidx.compose.foundation.lazy.LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(RisingCategory.entries.size) { index ->
-                    val item = RisingCategory.entries[index]
-                    androidx.compose.material3.FilterChip(
-                        selected = category == item,
-                        onClick = { category = item },
-                        label = { Text(item.label) },
-                    )
-                }
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text(
-                    if (period == RisingPeriod.Weekly) "WEEKLY RISING 30" else "MONTHLY RISING 30",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    "${category.label.uppercase()}  •  ${if (period == RisingPeriod.Weekly) "7-DAY WINDOW" else "30-DAY WINDOW"}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            when {
-                loading -> {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(28.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                    ) {
-                        Column(
-                            Modifier.fillMaxWidth().padding(28.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            androidx.compose.material3.CircularProgressIndicator()
-                            Text("Loading verified growth rankings…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                item(key = "rising-controls") {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = { router.popCurrentController() }) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text("RYKO", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                Text("RISING", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black)
+                            }
+                            IconButton(onClick = { refreshKey++ }) { Icon(Icons.Default.Refresh, contentDescription = "Refresh") }
+                            Box {
+                                IconButton(onClick = { sortMenu = true }) { Icon(Icons.Default.Sort, contentDescription = "Sort") }
+                                DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+                                    RisingSort.entries.forEach { option ->
+                                        DropdownMenuItem(text = { Text(option.label) }, onClick = { sort = option; sortMenu = false })
+                                    }
+                                }
+                            }
                         }
-                    }
-                }
-                loadError != null -> {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(28.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                    ) {
-                        Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("Rising data unavailable", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                            Text(loadError.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-                            Button(onClick = { refreshToken++ }) { Text("Retry") }
+                        Text("Discover the titles gaining momentum.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                            RisingPeriod.entries.forEachIndexed { index, option ->
+                                SegmentedButton(
+                                    selected = period == option, onClick = { period = option },
+                                    shape = SegmentedButtonDefaults.itemShape(index, RisingPeriod.entries.size),
+                                    label = { Text(option.label) },
+                                )
+                            }
                         }
-                    }
-                }
-                risingItems.isEmpty() -> {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(28.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                    ) {
-                        Text(
-                            "No qualifying growth titles were returned for this category and period yet.",
-                            modifier = Modifier.padding(22.dp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(RisingCategory.entries, key = { it.name }) { option ->
+                                FilterChip(selected = category == option, onClick = { category = option }, label = { Text(option.label) })
+                            }
+                        }
+                        OutlinedTextField(
+                            value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
+                            singleLine = true, leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                            placeholder = { Text("Search in Rising") }, shape = MaterialTheme.shapes.extraLarge,
                         )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(period.label.uppercase() + " " + category.label.uppercase(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text(visible.size.toString() + " titles", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            IconButton(onClick = { layout = RisingLayout.List }) {
+                                Icon(Icons.Default.ViewList, contentDescription = "List layout", tint = if (layout == RisingLayout.List) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            IconButton(onClick = { layout = RisingLayout.Grid }) {
+                                Icon(Icons.Default.GridView, contentDescription = "Grid layout", tint = if (layout == RisingLayout.Grid) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
                     }
                 }
-                else -> {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        risingItems.forEachIndexed { index, entry ->
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(22.dp),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                            ) {
-                                Row(
-                                    Modifier.fillMaxWidth().padding(10.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        "#${index + 1}",
-                                        style = MaterialTheme.typography.titleLarge,
-                                        fontWeight = FontWeight.Black,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.width(42.dp),
-                                    )
-                                    AsyncImage(
-                                        model = entry.media.coverImage.large,
-                                        contentDescription = entry.media.title.userPreferred,
-                                        modifier = Modifier.width(58.dp).height(78.dp).clip(RoundedCornerShape(10.dp)),
-                                        contentScale = ContentScale.Crop,
-                                    )
-                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                        Text(
-                                            entry.media.title.userPreferred,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 2,
-                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                        )
-                                        Text(
-                                            "+${entry.growth.toLong()} MAL members",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.primary,
-                                            fontWeight = FontWeight.SemiBold,
-                                        )
-                                        Text(
-                                            "AniList ID ${entry.media.id} · MAL ID ${entry.media.idMal ?: "—"}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
+
+                if (loading) {
+                    item(key = "rising-loading") {
+                        Box(Modifier.fillMaxWidth().padding(44.dp), contentAlignment = Alignment.Center) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                CircularWavyProgressIndicator()
+                                Text("Loading verified growth rankings…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                } else if (error != null && entries.isEmpty()) {
+                    item(key = "rising-error") {
+                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+                            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("Rising data unavailable", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text(error.orEmpty(), color = MaterialTheme.colorScheme.onErrorContainer)
+                                Button(onClick = { refreshKey++ }) { Text("Try again") }
+                            }
+                        }
+                    }
+                } else if (visible.isEmpty()) {
+                    item(key = "rising-empty") {
+                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("No matching titles", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text(if (query.isNotBlank()) "Try another search term." else "No qualifying growth titles were returned for this category and period yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                } else {
+                    if (query.isBlank() && sort == RisingSort.Rank && layout == RisingLayout.List) {
+                        item(key = "rising-top-three") {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("TOP 3 RISING", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+                                androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    itemsIndexed(visible.take(3), key = { _, entry -> entry.media.id }) { index, entry ->
+                                        Card(onClick = { selected = entry.media }, modifier = Modifier.width(148.dp), shape = RoundedCornerShape(22.dp)) {
+                                            Column {
+                                                Box {
+                                                    AsyncImage(entry.media.coverImage.large, entry.media.title.userPreferred, Modifier.fillMaxWidth().aspectRatio(0.72f), contentScale = ContentScale.Crop)
+                                                    Text("#" + (index + 1), Modifier.align(Alignment.TopStart).padding(10.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(10.dp)).padding(horizontal = 9.dp, vertical = 5.dp), color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.Black)
+                                                }
+                                                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                    Text(entry.media.title.userPreferred, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                                    Text("+" + entry.growth.toLong() + " MAL members", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
                     }
-                }
-            }
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-            ) {
-                Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Text(
-                            " HOW RYKO RISING WORKS",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                        )
+                    if (layout == RisingLayout.List) {
+                        itemsIndexed(visible, key = { _, entry -> entry.media.id }) { index, entry ->
+                            RisingListItem(index + 1, entry) { selected = entry.media }
+                        }
+                    } else {
+                        items(visible.chunked(2), key = { it.firstOrNull()?.media?.id ?: 0 }) { pair ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                pair.forEachIndexed { _, entry ->
+                                    Card(onClick = { selected = entry.media }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(22.dp)) {
+                                        Column {
+                                            AsyncImage(entry.media.coverImage.large, entry.media.title.userPreferred, Modifier.fillMaxWidth().aspectRatio(0.72f), contentScale = ContentScale.Crop)
+                                            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                Text("#" + (visible.indexOf(entry) + 1), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Black)
+                                                Text(entry.media.title.userPreferred, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold)
+                                                Text("+" + entry.growth.toLong() + " MAL members", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
+                                            }
+                                        }
+                                    }
+                                }
+                                if (pair.size == 1) Spacer(Modifier.weight(1f))
+                            }
+                        }
                     }
-                    Text(
-                        "Ranked by measured MyAnimeList member growth over the selected 7-day or 30-day window. Tenrai refreshes these rankings daily; Ryko matches each result to its AniList ID for artwork and navigation.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                }
+
+                item(key = "rising-about") {
+                    Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow), shape = RoundedCornerShape(24.dp)) {
+                        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                Text(" HOW RYKO RISING WORKS", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            }
+                            Text("Ranked by measured MyAnimeList member growth over the selected 7-day or 30-day window. Tenrai refreshes these rankings daily; Ryko matches each result to its AniList ID for artwork and navigation.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                 }
             }
-
-            Spacer(Modifier.height(18.dp))
         }
     }
 }
 
+@Composable
+private fun RisingListItem(rank: Int, entry: RisingCatalogueItem, onClick: () -> Unit) {
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+        Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("#" + rank, Modifier.width(42.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
+            AsyncImage(entry.media.coverImage.large, entry.media.title.userPreferred, Modifier.size(58.dp, 78.dp).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(entry.media.title.userPreferred, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text("+" + entry.growth.toLong() + " MAL members", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                Text("AniList ID " + entry.media.id + " · MAL ID " + (entry.media.idMal ?: "—"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(18.dp))
+        }
+    }
+}
 
 @Composable
-internal fun RisingHomeSection(
-    media: List<CatalogueManga>,
-    onOpenRising: () -> Unit,
-    onMediaClick: (CatalogueManga) -> Unit,
-) {
+internal fun RisingHomeSection(media: List<CatalogueManga>, onOpenRising: () -> Unit, onMediaClick: (CatalogueManga) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text(
-                    "NOW RISING",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    "POPULAR RISING TOP 30",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.ExtraBold,
-                )
+        Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("NOW RISING", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                Text("POPULAR RISING TOP 30", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
             }
-            androidx.compose.material3.IconButton(onClick = onOpenRising) {
-                Text(
-                    "›",
-                    style = MaterialTheme.typography.displaySmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.Light,
-                )
-            }
+            IconButton(onClick = onOpenRising) { Text("›", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onSurface) }
         }
-
-        val coverWidth = 104.dp
-        val coverHeight = 140.dp
-        val rankFontSize = 48.sp
-
-        if (media.isEmpty()) {
-            androidx.compose.foundation.lazy.LazyRow(
-                contentPadding = PaddingValues(start = 10.dp, end = 18.dp, top = 0.dp, bottom = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(1.dp),
-            ) {
-                items(4) {
-                    Box(modifier = Modifier.width(coverWidth + 12.dp).height(coverHeight + 16.dp)) {
-                        Surface(
-                            modifier = Modifier
-                                .align(Alignment.TopStart)
-                                .offset(x = 8.dp)
-                                .width(coverWidth)
-                                .height(coverHeight),
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        ) {}
+        val width = 104.dp
+        val height = 140.dp
+        androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(start = 10.dp, end = 18.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            itemsIndexed(media.take(30), key = { _, item -> item.id }) { index, item ->
+                Box(Modifier.width(width + 12.dp).height(height + 16.dp)) {
+                    Card(onClick = { onMediaClick(item) }, modifier = Modifier.align(Alignment.TopStart).padding(start = 8.dp).size(width, height), shape = RoundedCornerShape(12.dp)) {
+                        AsyncImage(item.coverImage.large, item.title.userPreferred, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                     }
-                }
-            }
-        } else {
-            androidx.compose.foundation.lazy.LazyRow(
-                contentPadding = PaddingValues(start = 10.dp, end = 18.dp, top = 0.dp, bottom = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(1.dp),
-            ) {
-                itemsIndexed(media.take(30), key = { _, item -> item.id }) { index, item ->
-                    // The outer item reserves room for the numeral to protrude beyond
-                    // the cover's left and bottom edges without being clipped by Card.
-                    Box(
-                        modifier = Modifier
-                            .width(coverWidth + 12.dp)
-                            .height(coverHeight + 16.dp),
-                    ) {
-                        Card(
-                            onClick = { onMediaClick(item) },
-                            modifier = Modifier
-                                .align(Alignment.TopStart)
-                                .offset(x = 8.dp)
-                                .width(coverWidth)
-                                .height(coverHeight),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-                        ) {
-                            AsyncImage(
-                                model = item.coverImage.large,
-                                contentDescription = item.title.userPreferred,
-                                modifier = Modifier.fillMaxSize(),
-                                contentScale = ContentScale.Crop,
-                            )
-                        }
-
-                        val rankText = (index + 1).toString()
-                        val rankStyle = MaterialTheme.typography.displayLarge.copy(
-                            fontFamily = FontFamily(Font(R.font.league_spartan, weight = FontWeight.Black)),
-                            fontSize = rankFontSize,
-                            letterSpacing = (-3).sp,
-                            fontWeight = FontWeight.Black,
-                        )
-                        // White outline underneath, black face above. About one-third of
-                        // the numeral extends below the poster edge.
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomStart)
-                                .offset(x = 0.dp, y = 0.dp),
-                        ) {
-                            Text(
-                                text = rankText,
-                                style = rankStyle.copy(drawStyle = Stroke(width = 7f)),
-                                color = Color.White,
-                                modifier = Modifier.graphicsLayer {
-                                    scaleX = 0.78f
-                                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 1f)
-                                },
-                            )
-                            Text(
-                                text = rankText,
-                                style = rankStyle,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.graphicsLayer {
-                                    scaleX = 0.78f
-                                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 1f)
-                                },
-                            )
-                        }
-                    }
+                    Text((index + 1).toString(), Modifier.align(Alignment.BottomStart), style = MaterialTheme.typography.displayLarge, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Black)
                 }
             }
         }
