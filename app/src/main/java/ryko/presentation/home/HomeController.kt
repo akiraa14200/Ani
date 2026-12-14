@@ -122,6 +122,20 @@ private enum class HomeMode { Anime, Manga }
 
 class HomeController : BaseComposeController() {
 
+    private var embeddedChapterMangaId: Long? = null
+
+    private fun attachChapterList(container: android.widget.FrameLayout, manga: eu.kanade.tachiyomi.domain.manga.models.Manga) {
+        val childRouter = getChildRouter(container, "catalogue-detail-chapters")
+        if (embeddedChapterMangaId != manga.id) {
+            childRouter.setRoot(
+                com.bluelinelabs.conductor.RouterTransaction.with(
+                    MangaDetailsController(manga, fromCatalogue = true, chapterListOnly = true),
+                ),
+            )
+            embeddedChapterMangaId = manga.id
+        }
+    }
+
     private val catalogueApi by lazy {
         AnilistCatalogueApi(Injekt.get<NetworkHelper>().client, Injekt.get<Json>())
     }
@@ -139,6 +153,7 @@ class HomeController : BaseComposeController() {
         var selectedMedia by remember { mutableStateOf<CatalogueManga?>(null) }
         var selectedMediaType by remember { mutableStateOf("ANIME") }
         var showReadPicker by remember { mutableStateOf(false) }
+        var selectedChapterManga by remember { mutableStateOf<eu.kanade.tachiyomi.domain.manga.models.Manga?>(null) }
 
         val selected = selectedMedia
         if (selected != null) {
@@ -146,8 +161,14 @@ class HomeController : BaseComposeController() {
                 media = selected,
                 type = selectedMediaType,
                 catalogueApi = catalogueApi,
-                onBack = { selectedMedia = null },
+                onBack = {
+                    selectedMedia = null
+                    selectedChapterManga = null
+                    embeddedChapterMangaId = null
+                },
                 onRead = { showReadPicker = true },
+                selectedChapterManga = selectedChapterManga,
+                onChapterHostReady = ::attachChapterList,
             )
             if (showReadPicker && selectedMediaType == "MANGA") {
                 ExtensionReadPicker(
@@ -156,10 +177,7 @@ class HomeController : BaseComposeController() {
                     onDismiss = { showReadPicker = false },
                     onMangaSelected = { sourceManga ->
                         showReadPicker = false
-                        router.pushController(
-                            MangaDetailsController(sourceManga, fromCatalogue = true, chapterListOnly = true)
-                                .withFadeTransaction(),
-                        )
+                        selectedChapterManga = sourceManga
                     },
                 )
             }
@@ -897,9 +915,14 @@ internal fun CatalogueDetail(
     catalogueApi: AnilistCatalogueApi,
     onBack: () -> Unit,
     onRead: () -> Unit,
+    selectedChapterManga: eu.kanade.tachiyomi.domain.manga.models.Manga?,
+    onChapterHostReady: (android.widget.FrameLayout, eu.kanade.tachiyomi.domain.manga.models.Manga) -> Unit,
 ) {
     var synopsisExpanded by rememberSaveable(media.id) { mutableStateOf(false) }
     var selectedTab by rememberSaveable(media.id) { mutableStateOf(CatalogueDetailTab.Overview) }
+    LaunchedEffect(selectedChapterManga?.id) {
+        if (selectedChapterManga != null) selectedTab = CatalogueDetailTab.Chapters
+    }
     var cast by remember(media.id) { mutableStateOf<List<CatalogueCharacterEdge>>(emptyList()) }
     var castLoading by remember(media.id) { mutableStateOf(false) }
     var castError by remember(media.id) { mutableStateOf<String?>(null) }
@@ -1261,6 +1284,31 @@ internal fun CatalogueDetail(
             CatalogueDetailTab.Chapters -> {
                 if (isManga) {
                     item(key = "detail-chapters-${media.id}") {
+                    val selectedManga = selectedChapterManga
+                    if (selectedManga != null) {
+                        item(key = "detail-selected-chapters-${media.id}-${selectedManga.id}") {
+                            Column(
+                                Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Text(
+                                    "Chapters from ${selectedManga.title}",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                androidx.compose.ui.viewinterop.AndroidView(
+                                    factory = { context ->
+                                        android.widget.FrameLayout(context).apply {
+                                            onChapterHostReady(this, selectedManga)
+                                        }
+                                    },
+                                    update = { container -> onChapterHostReady(container, selectedManga) },
+                                    modifier = Modifier.fillMaxWidth().height(560.dp),
+                                )
+                            }
+                        }
+                    }
+
                         Surface(
                             Modifier.fillMaxWidth().padding(horizontal = 20.dp),
                             shape = RoundedCornerShape(22.dp),
