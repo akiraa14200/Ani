@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.data.backup.restore.restorers
 import eu.kanade.tachiyomi.data.backup.models.BackupCategory
 import eu.kanade.tachiyomi.data.backup.models.BackupHistory
 import eu.kanade.tachiyomi.data.backup.models.BackupManga
+import eu.kanade.tachiyomi.data.backup.models.BackupRykoLink
 import eu.kanade.tachiyomi.data.database.models.Chapter
 import eu.kanade.tachiyomi.data.database.models.History
 import eu.kanade.tachiyomi.data.database.models.MangaCategory
@@ -79,12 +80,39 @@ class MangaBackupRestorer(
                 // Fetch rest of manga information
                 restoreExistingManga(manga, chapters, categories, history, tracks, backupCategories, filteredScanlators, customManga)
             }
+
+            // Restore optional Ryko relationship only after the local manga has a stable database ID.
+            backupManga.rykoLink?.let { restoreRykoLink(manga, it) }
         } catch (e: Exception) {
             onError(manga, e)
         }
 
         onComplete(manga)
         LibraryUpdateJob.updateMutableFlow.tryEmit(manga.id)
+    }
+
+
+    /**
+     * Restores the AniList/Yokai relationship without changing legacy manga, chapter,
+     * category, history, or tracking restore behavior. Replacing both possible conflicts
+     * makes repeated restores idempotent.
+     */
+    private suspend fun restoreRykoLink(manga: Manga, link: BackupRykoLink) {
+        val mangaId = manga.id ?: return
+        handler.await(inTransaction = true) {
+            rykoMangaLinksQueries.deleteByAniListMediaId(link.anilistMediaId)
+            rykoMangaLinksQueries.deleteByMangaId(mangaId)
+            rykoMangaLinksQueries.insert(
+                anilistMediaId = link.anilistMediaId,
+                mangaId = mangaId,
+                sourceId = link.sourceId,
+                sourceUrl = link.sourceUrl,
+                sourceTitle = link.sourceTitle,
+                sourceName = link.sourceName,
+                createdAt = link.createdAt,
+                updatedAt = link.updatedAt,
+            )
+        }
     }
 
     /**
