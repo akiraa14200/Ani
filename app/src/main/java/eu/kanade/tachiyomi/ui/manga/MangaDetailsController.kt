@@ -262,6 +262,8 @@ class MangaDetailsController :
 
         setTabletMode(view)
         setRecycler(view)
+        // Chapter-only screens need their native header before the first chapter refresh completes.
+        if (chapterListOnly) addMangaHeader()
         ViewCompat.setOnApplyWindowInsetsListener(binding.fab) { view, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
 
