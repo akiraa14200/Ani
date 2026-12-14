@@ -1000,9 +1000,6 @@ private fun CatalogueDetail(
     chapterListSortFilter: () -> Unit,
 ) {
     var chapterListState by remember(media.id, selectedChapterManga?.id) { mutableStateOf(EmbeddedChapterListState()) }
-    var chaptersRequested by rememberSaveable(media.id, selectedChapterManga?.id) {
-        mutableStateOf(false)
-    }
     var synopsisExpanded by rememberSaveable(media.id) { mutableStateOf(false) }
     var selectedTab by rememberSaveable(media.id) { mutableStateOf(CatalogueDetailTab.Overview) }
     var cast by remember(media.id) { mutableStateOf<List<CatalogueCharacterEdge>>(emptyList()) }
@@ -1359,21 +1356,6 @@ private fun CatalogueDetail(
                             Text("Choose a manga extension entry to continue.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Spacer(Modifier.height(16.dp))
                             FilledTonalButton(onClick = onFindChapters) { Text("Find chapters") }
-                        }
-                    } else if (!chaptersRequested) {
-                        Column(
-                            Modifier.fillParentMaxHeight().fillMaxWidth().padding(20.dp),
-                            verticalArrangement = Arrangement.Center,
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Text(chapterManga.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                Injekt.get<SourceManager>().getOrStub(chapterManga.source).name,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Spacer(Modifier.height(16.dp))
-                            FilledTonalButton(onClick = { chaptersRequested = true }) { Text("Load chapters") }
-                            TextButton(onClick = onFindChapters) { Text("Change extension entry") }
                         }
                     } else {
                         Box(
