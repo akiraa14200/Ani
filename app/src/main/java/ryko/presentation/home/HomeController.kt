@@ -83,7 +83,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.geometry.Offset
+import androidx.core.view.ViewCompat
 import android.widget.FrameLayout
 import android.content.Intent
 import android.net.Uri
@@ -1065,6 +1068,19 @@ private fun CatalogueDetail(
     chapterListSortFilter: () -> Unit,
 ) {
     var chapterListState by remember(media.id, selectedChapterManga?.id) { mutableStateOf(EmbeddedChapterListState()) }
+    val detailListState = rememberLazyListState()
+    // Give the outer detail page first use of upward scroll deltas. This lets the
+    // hero move away and the tabs reach their pinned position before the native
+    // RecyclerView starts consuming chapter-list scroll.
+    val chapterScrollHandoff = remember(detailListState) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (available.y <= 0f || !detailListState.canScrollForward) return Offset.Zero
+                val consumedY = detailListState.dispatchRawDelta(available.y)
+                return Offset(x = 0f, y = consumedY)
+            }
+        }
+    }
     var synopsisExpanded by rememberSaveable(media.id) { mutableStateOf(false) }
     var selectedTab by rememberSaveable(media.id) { mutableStateOf(CatalogueDetailTab.Overview) }
     var cast by remember(media.id) { mutableStateOf<List<CatalogueCharacterEdge>>(emptyList()) }
@@ -1095,11 +1111,12 @@ private fun CatalogueDetail(
     }
 
     LazyColumn(
+        state = detailListState,
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .navigationBarsPadding()
-            .nestedScroll(rememberNestedScrollInteropConnection()),
+            .nestedScroll(chapterScrollHandoff),
         contentPadding = PaddingValues(bottom = 40.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
@@ -1437,6 +1454,9 @@ private fun CatalogueDetail(
                                         clipChildren = false
                                         clipToPadding = false
                                         setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                                        // Official Compose-parent / AndroidView-child interop:
+                                        // enable nested scrolling on the root returned by AndroidView.
+                                        ViewCompat.setNestedScrollingEnabled(this, true)
                                     }
                                 },
                                 update = { container ->
