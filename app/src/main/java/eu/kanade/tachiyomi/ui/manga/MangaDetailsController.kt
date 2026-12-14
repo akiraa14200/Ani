@@ -968,6 +968,10 @@ class MangaDetailsController :
     fun refreshEmbeddedChapterList() {
         if (!chapterListOnly) return
         chapterListError = null
+        if (!presenter.manga.isLocal() && isNotOnline()) {
+            dispatchChapterListState()
+            return
+        }
         embeddedRefreshInProgress = true
         dispatchChapterListState()
         presenter.refreshAll()
