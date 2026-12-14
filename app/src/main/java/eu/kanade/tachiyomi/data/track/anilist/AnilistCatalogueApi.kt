@@ -117,14 +117,14 @@ class AnilistCatalogueApi(client: OkHttpClient, private val json: Json) {
             }
 
             val endpoint = if (normalizedCategory == "ANIME") {
-                "$TENRAI_API_URL/anime/trending?filter=trending&period=$normalizedPeriod&limit=30&sfw"
+                "$TENRAI_API_URL/anime/trending?filter=trending&period=$normalizedPeriod&limit=50&sfw"
             } else {
                 val tenraiType = when (normalizedCategory) {
                     "MANHWA" -> "manhwa"
                     "MANHUA" -> "manhua"
                     else -> "manga"
                 }
-                "$TENRAI_API_URL/manga/trending?filter=trending&period=$normalizedPeriod&type=$tenraiType&limit=30&sfw"
+                "$TENRAI_API_URL/manga/trending?filter=trending&period=$normalizedPeriod&type=$tenraiType&limit=50&sfw"
             }
             val trendResponse = tenraiClient.newCall(Request.Builder().url(endpoint).get().build())
                 .awaitSuccess().parseAs<JsonObject>()
@@ -156,7 +156,7 @@ class AnilistCatalogueApi(client: OkHttpClient, private val json: Json) {
             val byMalId = mediaResponse.requireData().page.media.associateBy { it.idMal }
             val ranked = trendByMalId.mapNotNull { (malId, value) ->
                 byMalId[malId]?.let { RisingCatalogueItem(media = it, growth = value) }
-            }
+            }.take(30)
             risingCache[key] = CachedRising(System.currentTimeMillis(), ranked)
             ranked
         }
