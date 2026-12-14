@@ -52,6 +52,20 @@ private enum class RisingSort(val label: String) { Rank("Ranking"), Growth("Grow
 private enum class RisingLayout { List, Grid }
 
 class RisingController : BaseComposeController() {
+    private var embeddedChapterMangaId: Long? = null
+
+    private fun attachChapterList(container: android.widget.FrameLayout, manga: eu.kanade.tachiyomi.domain.manga.models.Manga) {
+        val childRouter = getChildRouter(container, "rising-detail-chapters")
+        if (embeddedChapterMangaId != manga.id) {
+            childRouter.setRoot(
+                com.bluelinelabs.conductor.RouterTransaction.with(
+                    MangaDetailsController(manga, fromCatalogue = true, chapterListOnly = true),
+                ),
+            )
+            embeddedChapterMangaId = manga.id
+        }
+    }
+
     private val catalogueApi by lazy { AnilistCatalogueApi(Injekt.get<NetworkHelper>().client, Injekt.get<Json>()) }
 
     @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -70,6 +84,7 @@ class RisingController : BaseComposeController() {
         var sortMenu by remember { mutableStateOf(false) }
         var selected by remember { mutableStateOf<CatalogueManga?>(null) }
         var readPicker by remember { mutableStateOf(false) }
+        var selectedChapterManga by remember { mutableStateOf<eu.kanade.tachiyomi.domain.manga.models.Manga?>(null) }
         val listState = rememberLazyListState()
 
         LaunchedEffect(period, category, refreshKey) {
@@ -96,7 +111,10 @@ class RisingController : BaseComposeController() {
         selected?.let { media ->
             CatalogueDetail(
                 media = media, type = category.mediaType, catalogueApi = catalogueApi,
-                onBack = { selected = null }, onRead = { readPicker = true },
+                onBack = { selected = null; selectedChapterManga = null; embeddedChapterMangaId = null },
+                onRead = { readPicker = true },
+                selectedChapterManga = selectedChapterManga,
+                onChapterHostReady = ::attachChapterList,
             )
             if (readPicker && category.mediaType == "MANGA") {
                 ExtensionReadPicker(
@@ -105,7 +123,7 @@ class RisingController : BaseComposeController() {
                     onDismiss = { readPicker = false },
                     onMangaSelected = { manga ->
                         readPicker = false
-                        router.pushController(MangaDetailsController(manga, fromCatalogue = true, chapterListOnly = true).withFadeTransaction())
+                        selectedChapterManga = manga
                     },
                 )
             }
