@@ -961,7 +961,7 @@ class MangaDetailsController :
             presenter.allChapters.size,
             presenter.chapters.size,
             presenter.isLoading || embeddedRefreshInProgress,
-            chapterListError,
+            presenter.chapterFetchError ?: chapterListError,
         )
     }
 
@@ -969,6 +969,7 @@ class MangaDetailsController :
         if (!chapterListOnly) return
         chapterListError = null
         if (!presenter.manga.isLocal() && isNotOnline()) {
+            chapterListError = "No internet connection. Connect and try loading chapters again."
             dispatchChapterListState()
             return
         }
