@@ -226,6 +226,7 @@ class HomeController : BaseComposeController() {
         var showReadPicker by remember { mutableStateOf(false) }
         var showFindChaptersPicker by remember { mutableStateOf(false) }
         var selectedChapterManga by remember { mutableStateOf<Manga?>(null) }
+        val screenScope = rememberCoroutineScope()
 
         val selected = selectedMedia
         LaunchedEffect(selected?.id) {
@@ -271,7 +272,7 @@ class HomeController : BaseComposeController() {
                         showFindChaptersPicker = false
                     },
                     onMangaSelected = { sourceManga ->
-                        runCatching { saveLinkedManga(selected.id, sourceManga) }
+                        screenScope.launch { runCatching { saveLinkedManga(selected.id, sourceManga) } }
                         selectedChapterManga = sourceManga
                         val isFindChaptersAction = showFindChaptersPicker
                         showReadPicker = false
