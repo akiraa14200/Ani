@@ -4,6 +4,7 @@ import eu.kanade.tachiyomi.data.backup.create.BackupOptions
 import eu.kanade.tachiyomi.data.backup.models.BackupChapter
 import eu.kanade.tachiyomi.data.backup.models.BackupHistory
 import eu.kanade.tachiyomi.data.backup.models.BackupManga
+import eu.kanade.tachiyomi.data.backup.models.BackupRykoLink
 import eu.kanade.tachiyomi.data.backup.models.BackupTracking
 import eu.kanade.tachiyomi.data.library.CustomMangaManager
 import eu.kanade.tachiyomi.domain.manga.models.Manga
@@ -42,6 +43,13 @@ class MangaBackupCreator(
         val excludedScanlators = manga.id?.let { getExcludedScanlators.await(it) }.orEmpty()
         // Entry for this manga
         val mangaObject = BackupManga.copyFrom(manga, excludedScanlators, if (options.customInfo) customMangaManager else null)
+
+        // Preserve the AniList-to-Yokai relationship with the manga entry.
+        manga.id?.let { mangaId ->
+            mangaObject.rykoLink = handler.awaitOneOrNull {
+                rykoMangaLinksQueries.selectByMangaId(mangaId, BackupRykoLink::mapper)
+            }
+        }
 
         // Check if user wants chapter information in backup
         if (options.chapters) {
