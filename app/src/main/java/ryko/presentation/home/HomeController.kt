@@ -962,7 +962,11 @@ private fun CatalogueDetail(
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).navigationBarsPadding(),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .navigationBarsPadding()
+            .nestedScroll(rememberNestedScrollInteropConnection()),
         contentPadding = PaddingValues(bottom = 40.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
@@ -1367,8 +1371,7 @@ private fun CatalogueDetail(
                                         AndroidView(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .height(560.dp)
-                                                .nestedScroll(rememberNestedScrollInteropConnection()),
+                                                .height(560.dp),
                                             factory = { context -> FrameLayout(context).apply { id = android.view.View.generateViewId() } },
                                             update = { container ->
                                                 onChapterHostReady(container, chapterManga) { state ->
