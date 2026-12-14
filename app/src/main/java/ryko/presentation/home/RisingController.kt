@@ -87,8 +87,9 @@ class RisingController : BaseComposeController() {
         var risingItems by remember { mutableStateOf<List<RisingCatalogueItem>>(emptyList()) }
         var loading by remember { mutableStateOf(true) }
         var loadError by remember { mutableStateOf<String?>(null) }
+        var refreshToken by remember { mutableStateOf(0) }
 
-        LaunchedEffect(period, category) {
+        LaunchedEffect(period, category, refreshToken) {
             loading = true
             loadError = null
             runCatching {
@@ -204,11 +205,7 @@ class RisingController : BaseComposeController() {
                         Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("Rising data unavailable", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                             Text(loadError.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-                            Button(onClick = {
-                                loading = true
-                                loadError = null
-                                // Re-running the selected period/category effect is triggered by the refresh token below.
-                            }) { Text("Retry by switching period or category") }
+                            Button(onClick = { refreshToken++ }) { Text("Retry") }
                         }
                     }
                 }
