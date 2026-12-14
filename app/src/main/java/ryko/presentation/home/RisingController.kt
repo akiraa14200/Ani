@@ -421,7 +421,7 @@ internal fun RisingHomeSection(
                             Text(
                                 text = rankText,
                                 style = rankStyle,
-                                color = Color.Black,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.graphicsLayer {
                                     scaleX = 0.78f
                                     transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 1f)
