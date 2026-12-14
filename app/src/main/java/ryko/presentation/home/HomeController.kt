@@ -97,6 +97,8 @@ import eu.kanade.tachiyomi.ui.manga.MangaDetailsController
 import com.bluelinelabs.conductor.RouterTransaction
 import eu.kanade.tachiyomi.ui.source.BrowseController
 import eu.kanade.tachiyomi.util.view.withFadeTransaction
+import ryko.data.DatabaseHandler
+import ryko.domain.manga.interactor.GetManga
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Instant
