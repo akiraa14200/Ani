@@ -1,0 +1,14 @@
+CREATE TABLE ryko_manga_links(
+    _id INTEGER NOT NULL PRIMARY KEY,
+    anilist_media_id INTEGER NOT NULL UNIQUE,
+    manga_id INTEGER NOT NULL UNIQUE,
+    source_id INTEGER NOT NULL,
+    source_url TEXT NOT NULL,
+    source_title TEXT NOT NULL,
+    source_name TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    FOREIGN KEY(manga_id) REFERENCES mangas (_id) ON DELETE CASCADE
+);
+
+CREATE INDEX ryko_manga_links_source_index ON ryko_manga_links(source_id);
