@@ -994,14 +994,29 @@ class MangaDetailsController :
 
     private fun addMangaHeader() {
         if (chapterListOnly) {
-            // Keep one stable native header in the same adapter as the chapter rows.
-            // Repeated chapter refreshes must not remove/reinsert it.
+            // Keep exactly one native chapter header at adapter position zero.
+            // FlexibleAdapter restores registered scrollable headers during dataset
+            // updates; verify the displayed list as well and rebind its live count/filter
+            // summary whenever chapters are refreshed or filters change.
+            val chapterAdapter = adapter ?: return
             val header = presenter.headerItem.apply {
                 isChapterHeader = true
                 isLocked = presenter.isLockedFromSearch
             }
-            if (adapter?.scrollableHeaders?.none { it is MangaHeaderItem && it.isChapterHeader } == true) {
-                adapter?.addScrollableHeader(header)
+            val registeredHeader = chapterAdapter.scrollableHeaders
+                .filterIsInstance<MangaHeaderItem>()
+                .firstOrNull { it.isChapterHeader }
+
+            if (registeredHeader !== header) {
+                chapterAdapter.removeAllScrollableHeaders()
+                chapterAdapter.addScrollableHeader(header)
+            } else if (chapterAdapter.currentItems.none { it === header }) {
+                // Recover if a future adapter update drops the displayed item but
+                // leaves its scrollable-header registration intact.
+                chapterAdapter.removeScrollableHeader(header)
+                chapterAdapter.addScrollableHeader(header)
+            } else {
+                chapterAdapter.notifyItemChanged(0)
             }
             return
         }
