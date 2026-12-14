@@ -100,9 +100,9 @@ class MangaBackupRestorer(
     private suspend fun restoreRykoLink(manga: Manga, link: BackupRykoLink) {
         val mangaId = manga.id ?: return
         handler.await(inTransaction = true) {
-            rykoMangaLinksQueries.deleteByAniListMediaId(link.anilistMediaId)
-            rykoMangaLinksQueries.deleteByMangaId(mangaId)
-            rykoMangaLinksQueries.insert(
+            ryko_manga_linksQueries.deleteByAniListMediaId(link.anilistMediaId)
+            ryko_manga_linksQueries.deleteByMangaId(mangaId)
+            ryko_manga_linksQueries.insert(
                 anilistMediaId = link.anilistMediaId,
                 mangaId = mangaId,
                 sourceId = link.sourceId,
