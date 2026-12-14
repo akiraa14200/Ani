@@ -2,4 +2,5 @@
 <resources>
 
     <item name="reader_pager" type="id"/>
+    <item name="action_open_provider" type="id" />
 </resources>
