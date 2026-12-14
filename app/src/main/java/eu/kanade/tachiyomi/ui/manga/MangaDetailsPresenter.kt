@@ -158,6 +158,7 @@ class MangaDetailsPresenter(
     var isLockedFromSearch = false
     var hasRequested = false
     var isLoading = false
+    var chapterFetchError: String? = null
     var scrollType = 0
 
     private val loggedServices by lazy { Injekt.get<TrackManager>().services.filter { it.isLogged } }
@@ -255,19 +256,27 @@ class MangaDetailsPresenter(
 
         presenterScope.launch {
             isLoading = true
+            chapterFetchError = null
             withUIContext {
                 controller.updateHeader()
             }
-            if (fetchMangaNeeded || fetchChaptersNeeded) {
-                fetchMangaUpdateFromSource(
-                    fetchDetails = fetchMangaNeeded,
-                    fetchChapters = fetchChaptersNeeded,
-                    manualFetch = false,
-                )
-            }
-            isLoading = false
-            withUIContext {
-                controller.updateChapters()
+            try {
+                if (fetchMangaNeeded || fetchChaptersNeeded) {
+                    fetchMangaUpdateFromSource(
+                        fetchDetails = fetchMangaNeeded,
+                        fetchChapters = fetchChaptersNeeded,
+                        manualFetch = false,
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                chapterFetchError = trimException(e)
+            } finally {
+                isLoading = false
+                withUIContext {
+                    controller.updateChapters()
+                }
             }
 
             setTrackItems()
@@ -528,11 +537,13 @@ class MangaDetailsPresenter(
                         fetchChapters = true,
                     ).chapters
                     applyChapterListUpdate(networkChapters, manualFetch)
+                    chapterFetchError = null
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
+                    chapterFetchError = trimException(e)
                     withUIContext {
-                        view?.showError(trimException(e))
+                        view?.showError(chapterFetchError!!)
                     }
                 }
             }
@@ -593,10 +604,18 @@ class MangaDetailsPresenter(
 
         presenterScope.launch {
             isLoading = true
-            fetchMangaUpdateFromSource(fetchDetails = true, fetchChapters = true, manualFetch = true)
-            isLoading = false
-            withUIContext {
-                view?.updateChapters()
+            chapterFetchError = null
+            try {
+                fetchMangaUpdateFromSource(fetchDetails = true, fetchChapters = true, manualFetch = true)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                chapterFetchError = trimException(e)
+            } finally {
+                isLoading = false
+                withUIContext {
+                    view?.updateChapters()
+                }
             }
         }
     }
