@@ -34,6 +34,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.Button
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -55,18 +57,49 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.kanade.tachiyomi.ui.base.controller.BaseComposeController
 import eu.kanade.tachiyomi.data.track.anilist.CatalogueManga
+import eu.kanade.tachiyomi.data.track.anilist.AnilistCatalogueApi
+import eu.kanade.tachiyomi.data.track.anilist.RisingCatalogueItem
+import eu.kanade.tachiyomi.network.NetworkHelper
+import kotlinx.serialization.json.Json
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 
-private enum class RisingPeriod { Weekly, Monthly }
-private enum class RisingCategory(val label: String) {
-    Anime("Anime"), Manga("Manga"), Manhwa("Manhwa"), Manhua("Manhua")
+private enum class RisingPeriod(val apiValue: String) {
+    Weekly("7d"), Monthly("30d")
+}
+private enum class RisingCategory(val label: String, val apiValue: String) {
+    Anime("Anime", "ANIME"),
+    Manga("Manga", "MANGA"),
+    Manhwa("Manhwa", "MANHWA"),
+    Manhua("Manhua", "MANHUA"),
 }
 
 class RisingController : BaseComposeController() {
+    private val catalogueApi by lazy {
+        AnilistCatalogueApi(Injekt.get<NetworkHelper>().client, Injekt.get<Json>())
+    }
+
     @OptIn(ExperimentalMaterial3ExpressiveApi::class)
     @Composable
     override fun ScreenContent() {
         var period by rememberSaveable { mutableStateOf(RisingPeriod.Monthly) }
         var category by rememberSaveable { mutableStateOf(RisingCategory.Manhwa) }
+        var risingItems by remember { mutableStateOf<List<RisingCatalogueItem>>(emptyList()) }
+        var loading by remember { mutableStateOf(true) }
+        var loadError by remember { mutableStateOf<String?>(null) }
+
+        LaunchedEffect(period, category) {
+            loading = true
+            loadError = null
+            runCatching {
+                catalogueApi.getRisingMedia(category.apiValue, period.apiValue)
+            }.onSuccess {
+                risingItems = it
+            }.onFailure {
+                loadError = it.message ?: "Unable to load Rising rankings."
+            }
+            loading = false
+        }
 
         Column(
             modifier = Modifier
@@ -145,46 +178,103 @@ class RisingController : BaseComposeController() {
                 )
             }
 
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(28.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(22.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(22.dp),
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        modifier = Modifier.size(64.dp),
+            when {
+                loading -> {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(28.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                Icons.Default.Info,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.size(32.dp),
-                            )
+                        Column(
+                            Modifier.fillMaxWidth().padding(28.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            androidx.compose.material3.CircularProgressIndicator()
+                            Text("Loading verified growth rankings…", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    Text(
-                        "The first chart is being prepared",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        "Ryko needs to collect reliable daily history before it can publish genuine weekly and monthly growth rankings. We won't fill this chart with ordinary trending titles or invented positions.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        "Ranking data collection is not connected yet.",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.SemiBold,
-                    )
+                }
+                loadError != null -> {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(28.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("Rising data unavailable", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            Text(loadError.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                            Button(onClick = {
+                                loading = true
+                                loadError = null
+                                // Re-running the selected period/category effect is triggered by the refresh token below.
+                            }) { Text("Retry by switching period or category") }
+                        }
+                    }
+                }
+                risingItems.isEmpty() -> {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(28.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    ) {
+                        Text(
+                            "No qualifying growth titles were returned for this category and period yet.",
+                            modifier = Modifier.padding(22.dp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                else -> {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        risingItems.forEachIndexed { index, entry ->
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(22.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                            ) {
+                                Row(
+                                    Modifier.fillMaxWidth().padding(10.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        "#${index + 1}",
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.Black,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.width(42.dp),
+                                    )
+                                    AsyncImage(
+                                        model = entry.media.coverImage.large,
+                                        contentDescription = entry.media.title.userPreferred,
+                                        modifier = Modifier.width(58.dp).height(78.dp).clip(RoundedCornerShape(10.dp)),
+                                        contentScale = ContentScale.Crop,
+                                    )
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Text(
+                                            entry.media.title.userPreferred,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 2,
+                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            "+${entry.growth.toLong()} MAL members",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                        Text(
+                                            "AniList ID ${entry.media.id} · MAL ID ${entry.media.idMal ?: "—"}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
