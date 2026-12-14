@@ -368,7 +368,7 @@ private fun AniListHomeFeed(
             )
         }
 
-        if (loading && trending.isEmpty() && popular.isEmpty() && updated.isEmpty()) {
+        if (loading && trending.isEmpty() && popular.isEmpty() && updated.isEmpty() && rising.isEmpty()) {
             item(key = "loading-$type") {
                 Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
@@ -376,7 +376,7 @@ private fun AniListHomeFeed(
             }
         }
 
-        if (error != null && trending.isEmpty() && popular.isEmpty() && updated.isEmpty()) {
+        if (error != null && trending.isEmpty() && popular.isEmpty() && updated.isEmpty() && rising.isEmpty()) {
             item(key = "error-$type") {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Catalogue unavailable", style = MaterialTheme.typography.titleMedium)
