@@ -984,8 +984,14 @@ class MangaDetailsController :
 
     private fun addMangaHeader() {
         if (chapterListOnly) {
+            // The embedded chapter tab uses the real native chapter header item.
+            // It scrolls as part of the same RecyclerView as the real chapter rows.
             tabletAdapter?.removeAllScrollableHeaders()
             adapter?.removeAllScrollableHeaders()
+            presenter.headerItem.apply {
+                isChapterHeader = true
+                isLocked = presenter.isLockedFromSearch
+            }.also { adapter?.addScrollableHeader(it) }
             return
         }
         val tabletHeader = presenter.tabletChapterHeaderItem
