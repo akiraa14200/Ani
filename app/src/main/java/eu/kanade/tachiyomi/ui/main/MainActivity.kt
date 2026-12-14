@@ -1360,7 +1360,15 @@ open class MainActivity : BaseActivity<MainActivityBinding>() {
         menuItem.icon = oldMenuItem.icon
         menuItem.isChecked = oldMenuItem.isChecked
         updateSubMenu(oldMenuItem, menuItem)
-        menuItem.setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
+        val pinnedActions = setOf(
+            R.id.action_search,
+            R.id.action_download,
+            R.id.action_open_provider,
+            R.id.action_more,
+        )
+        menuItem.setShowAsAction(
+            if (oldMenuItem.itemId in pinnedActions) MenuItem.SHOW_AS_ACTION_ALWAYS else MenuItem.SHOW_AS_ACTION_IF_ROOM,
+        )
     }
 
     @SuppressLint("RestrictedApi")
