@@ -241,7 +241,8 @@ class HomeController : BaseComposeController() {
         if (activeProviderUrl != null) {
             menu.add(Menu.NONE, R.id.action_open_provider, Menu.NONE, "Open provider").apply {
                 setIcon(R.drawable.ic_language_24dp)
-                setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
+                // Keep the provider shortcut visible beside the other primary toolbar actions.
+                setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
             }
         }
     }
@@ -277,11 +278,15 @@ class HomeController : BaseComposeController() {
                 runCatching { findLinkedManga(media.id) }.getOrNull()
             }
         }
-        LaunchedEffect(selectedChapterManga?.id) {
+        LaunchedEffect(selectedChapterManga?.id, selectedChapterManga?.source, selectedChapterManga?.url) {
             activeProviderUrl = selectedChapterManga?.let { manga ->
                 runCatching {
-                    (linkedSourceManager.get(manga.source) as? HttpSource)?.getMangaUrl(manga)
-                }.getOrNull()?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+                    (linkedSourceManager.get(manga.source) as? HttpSource)
+                        ?.getMangaUrl(manga)
+                        ?.let(Uri::parse)
+                        ?.takeIf { it.scheme?.lowercase() in setOf("http", "https") && !it.host.isNullOrBlank() }
+                        ?.toString()
+                }.getOrNull()
             }
             activity?.invalidateOptionsMenu()
         }
