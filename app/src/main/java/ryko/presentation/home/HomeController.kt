@@ -967,9 +967,10 @@ private fun CatalogueDetail(
             .background(MaterialTheme.colorScheme.background)
             .navigationBarsPadding()
             .nestedScroll(rememberNestedScrollInteropConnection()),
-        contentPadding = PaddingValues(bottom = 40.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+        contentPadding = if (selectedTab == CatalogueDetailTab.Chapters) PaddingValues(0.dp) else PaddingValues(bottom = 40.dp),
+        verticalArrangement = if (selectedTab == CatalogueDetailTab.Chapters) Arrangement.spacedBy(0.dp) else Arrangement.spacedBy(18.dp),
     ) {
+        if (selectedTab != CatalogueDetailTab.Chapters) {
         item(key = "detail-hero-${media.id}") {
             val background = MaterialTheme.colorScheme.background
             Box(Modifier.fillMaxWidth().height(388.dp)) {
@@ -1126,6 +1127,8 @@ private fun CatalogueDetail(
             }
         }
 
+        }
+
         item(key = "detail-tabs-${media.id}") {
             Row(
                 modifier = Modifier
@@ -1267,8 +1270,7 @@ private fun CatalogueDetail(
                     Column(
                         Modifier
                             .fillMaxWidth()
-                            .fillParentMaxHeight()
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                            .fillParentMaxHeight(fraction = 0.88f),
                     ) {
                         Column(
                             Modifier.fillMaxWidth().weight(1f),
