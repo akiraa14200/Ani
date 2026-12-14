@@ -19,6 +19,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -43,8 +44,18 @@ class AnilistCatalogueApi(client: OkHttpClient, private val json: Json) {
         .rateLimit(permits = 1, period = 1, unit = TimeUnit.SECONDS)
         .build()
 
+    /** Tenrai public catalogue client; stay below its documented 4 requests/second limit. */
+    private val tenraiClient = client.newBuilder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(20, TimeUnit.SECONDS)
+        .callTimeout(25, TimeUnit.SECONDS)
+        .rateLimit(permits = 3, period = 1, unit = TimeUnit.SECONDS)
+        .build()
+
     private val cache = ConcurrentHashMap<String, CachedDiscover>()
     private val locks = ConcurrentHashMap<String, Mutex>()
+    private val risingCache = ConcurrentHashMap<String, CachedRising>()
+    private val risingLocks = ConcurrentHashMap<String, Mutex>()
 
     suspend fun getMangaPage(page: Int, search: String? = null): CataloguePage = withIOContext {
         val payload = buildJsonObject {
@@ -62,7 +73,7 @@ class AnilistCatalogueApi(client: OkHttpClient, private val json: Json) {
     /** Three Home sections use independent cache keys and a 30-minute memory TTL. */
     suspend fun discover(type: String, sort: String, forceRefresh: Boolean = false): List<CatalogueManga> = withIOContext {
         val mediaType = if (type.equals("ANIME", true)) "ANIME" else "MANGA"
-        val key = "$mediaType:${'$'}sort"
+        val key = "$mediaType:$sort"
         val lock = locks.getOrPut(key) { Mutex() }
         lock.withLock {
             val cached = cache[key]
@@ -81,6 +92,75 @@ class AnilistCatalogueApi(client: OkHttpClient, private val json: Json) {
                 POST(API_URL, body = payload.toString().toRequestBody(jsonMime)),
             ).awaitSuccess().parseAs<CatalogueResponse>()
             response.requireData().page.media.also { cache[key] = CachedDiscover(System.currentTimeMillis(), it) }
+        }
+    }
+
+    /**
+     * Loads Tenrai's measured growth ranking and resolves its MAL IDs to AniList IDs.
+     * Tenrai returns ranked candidates in order; AniList remains the source for artwork,
+     * titles and navigation IDs. category: ANIME, MANGA, MANHWA or MANHUA; period: 7d or 30d.
+     */
+    suspend fun getRisingMedia(
+        category: String,
+        period: String,
+        forceRefresh: Boolean = false,
+    ): List<RisingCatalogueItem> = withIOContext {
+        val normalizedCategory = category.uppercase()
+        val normalizedPeriod = if (period == "30d" || period.equals("MONTHLY", true)) "30d" else "7d"
+        require(normalizedCategory in setOf("ANIME", "MANGA", "MANHWA", "MANHUA")) {
+            "Unsupported Rising category."
+        }
+        val key = "$normalizedCategory:$normalizedPeriod"
+        val lock = risingLocks.getOrPut(key) { Mutex() }
+        lock.withLock {
+            val cached = risingCache[key]
+            if (!forceRefresh && cached != null && System.currentTimeMillis() - cached.savedAt < RISING_CACHE_TTL) {
+                return@withLock cached.items
+            }
+
+            val endpoint = if (normalizedCategory == "ANIME") {
+                "$TENRAI_API_URL/anime/trending?filter=trending&period=$normalizedPeriod&limit=30&sfw"
+            } else {
+                val tenraiType = when (normalizedCategory) {
+                    "MANHWA" -> "manhwa"
+                    "MANHUA" -> "manhua"
+                    else -> "manga"
+                }
+                "$TENRAI_API_URL/manga/trending?filter=trending&period=$normalizedPeriod&type=$tenraiType&limit=30&sfw"
+            }
+            val trendResponse = tenraiClient.newCall(Request.Builder().url(endpoint).get().build())
+                .awaitSuccess().parseAs<JsonObject>()
+            val trendRows = trendResponse["data"]?.jsonArray.orEmpty()
+            val trendByMalId = linkedMapOf<Int, Double>()
+            trendRows.forEach { element ->
+                val row = element.jsonObject
+                val malId = row["mal_id"]?.jsonPrimitive?.intOrNull
+                val value = row["trend"]?.jsonObject?.get("value")?.jsonPrimitive?.doubleOrNull
+                if (malId != null && value != null) trendByMalId[malId] = value
+            }
+            if (trendByMalId.isEmpty()) {
+                risingCache[key] = CachedRising(System.currentTimeMillis(), emptyList())
+                return@withLock emptyList()
+            }
+
+            val payload = buildJsonObject {
+                put("query", BY_MAL_IDS_QUERY)
+                putJsonObject("variables") {
+                    put("type", if (normalizedCategory == "ANIME") "ANIME" else "MANGA")
+                    put("ids", kotlinx.serialization.json.buildJsonArray {
+                        trendByMalId.keys.forEach { add(JsonPrimitive(it)) }
+                    })
+                }
+            }
+            val mediaResponse = catalogueClient.newCall(
+                POST(API_URL, body = payload.toString().toRequestBody(jsonMime)),
+            ).awaitSuccess().parseAs<CatalogueResponse>()
+            val byMalId = mediaResponse.requireData().page.media.associateBy { it.idMal }
+            val ranked = trendByMalId.mapNotNull { (malId, value) ->
+                byMalId[malId]?.let { RisingCatalogueItem(media = it, growth = value) }
+            }
+            risingCache[key] = CachedRising(System.currentTimeMillis(), ranked)
+            ranked
         }
     }
 
@@ -264,11 +344,14 @@ class AnilistCatalogueApi(client: OkHttpClient, private val json: Json) {
     }
 
     private data class CachedDiscover(val savedAt: Long, val media: List<CatalogueManga>)
+    private data class CachedRising(val savedAt: Long, val items: List<RisingCatalogueItem>)
 
     companion object {
         private const val API_URL = "https://graphql.anilist.co/"
         private const val JIKAN_EDGE_API_URL = "https://jikan.lucashdo.com/v1"
+        private const val TENRAI_API_URL = "https://api.tenrai.org/v1"
         private const val CACHE_TTL = 30 * 60 * 1000L
+        private const val RISING_CACHE_TTL = 30 * 60 * 1000L
 
 
         private val CHARACTER_QUERY = """
@@ -361,13 +444,1696 @@ class AnilistCatalogueApi(client: OkHttpClient, private val json: Json) {
         """.trimIndent()
 
         private val BY_IDS_QUERY = """
-            query RykoHomeBanners(${'$'}type: MediaType!, ${'$'}ids: [Int]) {
+            query RykoHomeBanners(${'    }
+}
+
+data class CataloguePage(val media: List<CatalogueManga>, val hasNextPage: Boolean)
+
+@Serializable
+private data class JikanEdgeEpisodesResponse(
+    val data: List<JikanAnimeEpisode> = emptyList(),
+    val meta: JikanEdgeMeta? = null,
+)
+
+@Serializable
+private data class JikanEdgeEpisodeDetailsResponse(
+    val data: JikanAnimeEpisodeDetails,
+)
+
+@Serializable
+private data class JikanEdgeMeta(
+    val pagination: JikanEdgePagination? = null,
+)
+
+@Serializable
+private data class JikanEdgePagination(
+    val hasNextPage: Boolean = false,
+)
+
+@Serializable
+data class JikanAnimeEpisode(
+    val number: Int,
+    val url: String? = null,
+    val title: String,
+    val titleJapanese: String? = null,
+    val aired: String? = null,
+    val score: Double? = null,
+    val forumReplies: Int? = null,
+    val filler: Boolean = false,
+    val recap: Boolean = false,
+)
+
+@Serializable
+data class JikanAnimeEpisodeDetails(
+    val malId: Int,
+    val episode: Int,
+    val title: String? = null,
+    val titleAlternative: String? = null,
+    val duration: String? = null,
+    val aired: String? = null,
+    val synopsis: String? = null,
+)
+
+data class JikanEpisodesPage(
+    val episodes: List<JikanAnimeEpisode>,
+    val hasNextPage: Boolean,
+)
+@Serializable
+private data class CatalogueResponse(
+    val data: CatalogueData? = null,
+    val errors: List<GraphQlError>? = null,
+) {
+    fun requireData(): CatalogueData {
+        errors?.takeIf { it.isNotEmpty() }?.let { throw IllegalStateException(it.joinToString { error -> error.message }) }
+        return data ?: throw IllegalStateException("AniList returned no catalogue data")
+    }
+}
+
+@Serializable
+private data class MediaListResponse(
+    val data: MediaListData? = null,
+    val errors: List<GraphQlError>? = null,
+)
+
+@Serializable
+private data class GraphQlError(val message: String)
+
+@Serializable
+private data class MediaListData(
+    @kotlinx.serialization.SerialName("Page") val page: MediaListPage,
+)
+
+@Serializable
+private data class MediaListPage(val media: List<CatalogueManga>)
+
+@Serializable
+private data class CatalogueData(
+    @kotlinx.serialization.SerialName("Page") val page: CataloguePageData,
+)
+
+@Serializable
+private data class CataloguePageData(val pageInfo: CataloguePageInfo? = null, val media: List<CatalogueManga>)
+
+@Serializable
+private data class CataloguePageInfo(val hasNextPage: Boolean = false)
+
+@Serializable
+data class CatalogueManga(
+    val id: Long,
+    val idMal: Int? = null,
+    val title: CatalogueTitle,
+    val coverImage: CatalogueCover,
+    val bannerImage: String? = null,
+    val format: String? = null,
+    val status: String? = null,
+    val chapters: Int? = null,
+    val episodes: Int? = null,
+    val description: String? = null,
+    val averageScore: Int? = null,
+    val popularity: Int? = null,
+    val startDate: CatalogueDate? = null,
+    val genres: List<String> = emptyList(),
+    val nextAiringEpisode: CatalogueNextAiringEpisode? = null,
+    val trailer: CatalogueTrailer? = null,
+)
+
+@Serializable
+data class CatalogueTitle(val userPreferred: String, val romaji: String? = null, val english: String? = null, val native: String? = null)
+
+@Serializable
+data class CatalogueCover(val large: String)
+
+@Serializable
+data class CatalogueDate(val year: Int? = null, val month: Int? = null, val day: Int? = null)
+
+
+@Serializable
+data class AiringEpisode(
+    val id: Long,
+    val airingAt: Long,
+    val episode: Int,
+    val media: AiringMedia,
+)
+
+@Serializable
+data class AiringMedia(
+    val id: Long,
+    val title: AiringTitle,
+    val coverImage: CatalogueCover,
+    val format: String? = null,
+)
+
+@Serializable
+data class AiringTitle(val userPreferred: String)
+
+@Serializable
+private data class AiringScheduleResponse(
+    val data: AiringScheduleData? = null,
+    val errors: List<GraphQlError>? = null,
+)
+
+@Serializable
+private data class AiringScheduleData(
+    @kotlinx.serialization.SerialName("Page") val page: AiringSchedulePage,
+)
+
+@Serializable
+private data class AiringSchedulePage(val airingSchedules: List<AiringEpisode> = emptyList())
+
+@Serializable
+data class CatalogueCharacterEdge(
+    val role: String? = null,
+    val node: CatalogueCharacter,
+    val voiceActors: List<CatalogueVoiceActor> = emptyList(),
+)
+
+@Serializable
+data class CatalogueCharacter(
+    val id: Long,
+    val name: CataloguePersonName,
+    val image: CataloguePersonImage,
+)
+
+@Serializable
+data class CatalogueVoiceActor(
+    val id: Long,
+    val name: CataloguePersonName,
+    val image: CataloguePersonImage,
+    val languageV2: String? = null,
+)
+
+@Serializable
+data class CataloguePersonName(val full: String? = null)
+
+@Serializable
+data class CataloguePersonImage(val large: String? = null)
+
+@Serializable
+private data class CharacterResponse(
+    val data: CharacterData? = null,
+    val errors: List<GraphQlError>? = null,
+)
+
+@Serializable
+private data class CharacterData(@kotlinx.serialization.SerialName("Media") val media: CharacterMedia? = null)
+
+@Serializable
+private data class CharacterMedia(val characters: CharacterConnection? = null)
+
+@Serializable
+private data class CharacterConnection(val edges: List<CatalogueCharacterEdge> = emptyList())
+
+@Serializable
+data class CatalogueNextAiringEpisode(
+    val airingAt: Long,
+    val episode: Int,
+)
+
+@Serializable
+data class CatalogueTrailer(val id: String? = null, val site: String? = null)
+}type: MediaType!, ${'    }
+}
+
+data class CataloguePage(val media: List<CatalogueManga>, val hasNextPage: Boolean)
+
+@Serializable
+private data class JikanEdgeEpisodesResponse(
+    val data: List<JikanAnimeEpisode> = emptyList(),
+    val meta: JikanEdgeMeta? = null,
+)
+
+@Serializable
+private data class JikanEdgeEpisodeDetailsResponse(
+    val data: JikanAnimeEpisodeDetails,
+)
+
+@Serializable
+private data class JikanEdgeMeta(
+    val pagination: JikanEdgePagination? = null,
+)
+
+@Serializable
+private data class JikanEdgePagination(
+    val hasNextPage: Boolean = false,
+)
+
+@Serializable
+data class JikanAnimeEpisode(
+    val number: Int,
+    val url: String? = null,
+    val title: String,
+    val titleJapanese: String? = null,
+    val aired: String? = null,
+    val score: Double? = null,
+    val forumReplies: Int? = null,
+    val filler: Boolean = false,
+    val recap: Boolean = false,
+)
+
+@Serializable
+data class JikanAnimeEpisodeDetails(
+    val malId: Int,
+    val episode: Int,
+    val title: String? = null,
+    val titleAlternative: String? = null,
+    val duration: String? = null,
+    val aired: String? = null,
+    val synopsis: String? = null,
+)
+
+data class JikanEpisodesPage(
+    val episodes: List<JikanAnimeEpisode>,
+    val hasNextPage: Boolean,
+)
+@Serializable
+private data class CatalogueResponse(
+    val data: CatalogueData? = null,
+    val errors: List<GraphQlError>? = null,
+) {
+    fun requireData(): CatalogueData {
+        errors?.takeIf { it.isNotEmpty() }?.let { throw IllegalStateException(it.joinToString { error -> error.message }) }
+        return data ?: throw IllegalStateException("AniList returned no catalogue data")
+    }
+}
+
+@Serializable
+private data class MediaListResponse(
+    val data: MediaListData? = null,
+    val errors: List<GraphQlError>? = null,
+)
+
+@Serializable
+private data class GraphQlError(val message: String)
+
+@Serializable
+private data class MediaListData(
+    @kotlinx.serialization.SerialName("Page") val page: MediaListPage,
+)
+
+@Serializable
+private data class MediaListPage(val media: List<CatalogueManga>)
+
+@Serializable
+private data class CatalogueData(
+    @kotlinx.serialization.SerialName("Page") val page: CataloguePageData,
+)
+
+@Serializable
+private data class CataloguePageData(val pageInfo: CataloguePageInfo? = null, val media: List<CatalogueManga>)
+
+@Serializable
+private data class CataloguePageInfo(val hasNextPage: Boolean = false)
+
+@Serializable
+data class CatalogueManga(
+    val id: Long,
+    val idMal: Int? = null,
+    val title: CatalogueTitle,
+    val coverImage: CatalogueCover,
+    val bannerImage: String? = null,
+    val format: String? = null,
+    val status: String? = null,
+    val chapters: Int? = null,
+    val episodes: Int? = null,
+    val description: String? = null,
+    val averageScore: Int? = null,
+    val popularity: Int? = null,
+    val startDate: CatalogueDate? = null,
+    val genres: List<String> = emptyList(),
+    val nextAiringEpisode: CatalogueNextAiringEpisode? = null,
+    val trailer: CatalogueTrailer? = null,
+)
+
+@Serializable
+data class CatalogueTitle(val userPreferred: String, val romaji: String? = null, val english: String? = null, val native: String? = null)
+
+@Serializable
+data class CatalogueCover(val large: String)
+
+@Serializable
+data class CatalogueDate(val year: Int? = null, val month: Int? = null, val day: Int? = null)
+
+
+@Serializable
+data class AiringEpisode(
+    val id: Long,
+    val airingAt: Long,
+    val episode: Int,
+    val media: AiringMedia,
+)
+
+@Serializable
+data class AiringMedia(
+    val id: Long,
+    val title: AiringTitle,
+    val coverImage: CatalogueCover,
+    val format: String? = null,
+)
+
+@Serializable
+data class AiringTitle(val userPreferred: String)
+
+@Serializable
+private data class AiringScheduleResponse(
+    val data: AiringScheduleData? = null,
+    val errors: List<GraphQlError>? = null,
+)
+
+@Serializable
+private data class AiringScheduleData(
+    @kotlinx.serialization.SerialName("Page") val page: AiringSchedulePage,
+)
+
+@Serializable
+private data class AiringSchedulePage(val airingSchedules: List<AiringEpisode> = emptyList())
+
+@Serializable
+data class CatalogueCharacterEdge(
+    val role: String? = null,
+    val node: CatalogueCharacter,
+    val voiceActors: List<CatalogueVoiceActor> = emptyList(),
+)
+
+@Serializable
+data class CatalogueCharacter(
+    val id: Long,
+    val name: CataloguePersonName,
+    val image: CataloguePersonImage,
+)
+
+@Serializable
+data class CatalogueVoiceActor(
+    val id: Long,
+    val name: CataloguePersonName,
+    val image: CataloguePersonImage,
+    val languageV2: String? = null,
+)
+
+@Serializable
+data class CataloguePersonName(val full: String? = null)
+
+@Serializable
+data class CataloguePersonImage(val large: String? = null)
+
+@Serializable
+private data class CharacterResponse(
+    val data: CharacterData? = null,
+    val errors: List<GraphQlError>? = null,
+)
+
+@Serializable
+private data class CharacterData(@kotlinx.serialization.SerialName("Media") val media: CharacterMedia? = null)
+
+@Serializable
+private data class CharacterMedia(val characters: CharacterConnection? = null)
+
+@Serializable
+private data class CharacterConnection(val edges: List<CatalogueCharacterEdge> = emptyList())
+
+@Serializable
+data class CatalogueNextAiringEpisode(
+    val airingAt: Long,
+    val episode: Int,
+)
+
+@Serializable
+data class CatalogueTrailer(val id: String? = null, val site: String? = null)
+}ids: [Int]) {
               Page(perPage: 50) {
-                media(type: ${'$'}type, id_in: ${'$'}ids, isAdult: false) {
+                media(type: ${'    }
+}
+
+data class CataloguePage(val media: List<CatalogueManga>, val hasNextPage: Boolean)
+
+@Serializable
+private data class JikanEdgeEpisodesResponse(
+    val data: List<JikanAnimeEpisode> = emptyList(),
+    val meta: JikanEdgeMeta? = null,
+)
+
+@Serializable
+private data class JikanEdgeEpisodeDetailsResponse(
+    val data: JikanAnimeEpisodeDetails,
+)
+
+@Serializable
+private data class JikanEdgeMeta(
+    val pagination: JikanEdgePagination? = null,
+)
+
+@Serializable
+private data class JikanEdgePagination(
+    val hasNextPage: Boolean = false,
+)
+
+@Serializable
+data class JikanAnimeEpisode(
+    val number: Int,
+    val url: String? = null,
+    val title: String,
+    val titleJapanese: String? = null,
+    val aired: String? = null,
+    val score: Double? = null,
+    val forumReplies: Int? = null,
+    val filler: Boolean = false,
+    val recap: Boolean = false,
+)
+
+@Serializable
+data class JikanAnimeEpisodeDetails(
+    val malId: Int,
+    val episode: Int,
+    val title: String? = null,
+    val titleAlternative: String? = null,
+    val duration: String? = null,
+    val aired: String? = null,
+    val synopsis: String? = null,
+)
+
+data class JikanEpisodesPage(
+    val episodes: List<JikanAnimeEpisode>,
+    val hasNextPage: Boolean,
+)
+@Serializable
+private data class CatalogueResponse(
+    val data: CatalogueData? = null,
+    val errors: List<GraphQlError>? = null,
+) {
+    fun requireData(): CatalogueData {
+        errors?.takeIf { it.isNotEmpty() }?.let { throw IllegalStateException(it.joinToString { error -> error.message }) }
+        return data ?: throw IllegalStateException("AniList returned no catalogue data")
+    }
+}
+
+@Serializable
+private data class MediaListResponse(
+    val data: MediaListData? = null,
+    val errors: List<GraphQlError>? = null,
+)
+
+@Serializable
+private data class GraphQlError(val message: String)
+
+@Serializable
+private data class MediaListData(
+    @kotlinx.serialization.SerialName("Page") val page: MediaListPage,
+)
+
+@Serializable
+private data class MediaListPage(val media: List<CatalogueManga>)
+
+@Serializable
+private data class CatalogueData(
+    @kotlinx.serialization.SerialName("Page") val page: CataloguePageData,
+)
+
+@Serializable
+private data class CataloguePageData(val pageInfo: CataloguePageInfo? = null, val media: List<CatalogueManga>)
+
+@Serializable
+private data class CataloguePageInfo(val hasNextPage: Boolean = false)
+
+@Serializable
+data class CatalogueManga(
+    val id: Long,
+    val idMal: Int? = null,
+    val title: CatalogueTitle,
+    val coverImage: CatalogueCover,
+    val bannerImage: String? = null,
+    val format: String? = null,
+    val status: String? = null,
+    val chapters: Int? = null,
+    val episodes: Int? = null,
+    val description: String? = null,
+    val averageScore: Int? = null,
+    val popularity: Int? = null,
+    val startDate: CatalogueDate? = null,
+    val genres: List<String> = emptyList(),
+    val nextAiringEpisode: CatalogueNextAiringEpisode? = null,
+    val trailer: CatalogueTrailer? = null,
+)
+
+@Serializable
+data class CatalogueTitle(val userPreferred: String, val romaji: String? = null, val english: String? = null, val native: String? = null)
+
+@Serializable
+data class CatalogueCover(val large: String)
+
+@Serializable
+data class CatalogueDate(val year: Int? = null, val month: Int? = null, val day: Int? = null)
+
+
+@Serializable
+data class AiringEpisode(
+    val id: Long,
+    val airingAt: Long,
+    val episode: Int,
+    val media: AiringMedia,
+)
+
+@Serializable
+data class AiringMedia(
+    val id: Long,
+    val title: AiringTitle,
+    val coverImage: CatalogueCover,
+    val format: String? = null,
+)
+
+@Serializable
+data class AiringTitle(val userPreferred: String)
+
+@Serializable
+private data class AiringScheduleResponse(
+    val data: AiringScheduleData? = null,
+    val errors: List<GraphQlError>? = null,
+)
+
+@Serializable
+private data class AiringScheduleData(
+    @kotlinx.serialization.SerialName("Page") val page: AiringSchedulePage,
+)
+
+@Serializable
+private data class AiringSchedulePage(val airingSchedules: List<AiringEpisode> = emptyList())
+
+@Serializable
+data class CatalogueCharacterEdge(
+    val role: String? = null,
+    val node: CatalogueCharacter,
+    val voiceActors: List<CatalogueVoiceActor> = emptyList(),
+)
+
+@Serializable
+data class CatalogueCharacter(
+    val id: Long,
+    val name: CataloguePersonName,
+    val image: CataloguePersonImage,
+)
+
+@Serializable
+data class CatalogueVoiceActor(
+    val id: Long,
+    val name: CataloguePersonName,
+    val image: CataloguePersonImage,
+    val languageV2: String? = null,
+)
+
+@Serializable
+data class CataloguePersonName(val full: String? = null)
+
+@Serializable
+data class CataloguePersonImage(val large: String? = null)
+
+@Serializable
+private data class CharacterResponse(
+    val data: CharacterData? = null,
+    val errors: List<GraphQlError>? = null,
+)
+
+@Serializable
+private data class CharacterData(@kotlinx.serialization.SerialName("Media") val media: CharacterMedia? = null)
+
+@Serializable
+private data class CharacterMedia(val characters: CharacterConnection? = null)
+
+@Serializable
+private data class CharacterConnection(val edges: List<CatalogueCharacterEdge> = emptyList())
+
+@Serializable
+data class CatalogueNextAiringEpisode(
+    val airingAt: Long,
+    val episode: Int,
+)
+
+@Serializable
+data class CatalogueTrailer(val id: String? = null, val site: String? = null)
+}type, id_in: ${'    }
+}
+
+data class CataloguePage(val media: List<CatalogueManga>, val hasNextPage: Boolean)
+
+@Serializable
+private data class JikanEdgeEpisodesResponse(
+    val data: List<JikanAnimeEpisode> = emptyList(),
+    val meta: JikanEdgeMeta? = null,
+)
+
+@Serializable
+private data class JikanEdgeEpisodeDetailsResponse(
+    val data: JikanAnimeEpisodeDetails,
+)
+
+@Serializable
+private data class JikanEdgeMeta(
+    val pagination: JikanEdgePagination? = null,
+)
+
+@Serializable
+private data class JikanEdgePagination(
+    val hasNextPage: Boolean = false,
+)
+
+@Serializable
+data class JikanAnimeEpisode(
+    val number: Int,
+    val url: String? = null,
+    val title: String,
+    val titleJapanese: String? = null,
+    val aired: String? = null,
+    val score: Double? = null,
+    val forumReplies: Int? = null,
+    val filler: Boolean = false,
+    val recap: Boolean = false,
+)
+
+@Serializable
+data class JikanAnimeEpisodeDetails(
+    val malId: Int,
+    val episode: Int,
+    val title: String? = null,
+    val titleAlternative: String? = null,
+    val duration: String? = null,
+    val aired: String? = null,
+    val synopsis: String? = null,
+)
+
+data class JikanEpisodesPage(
+    val episodes: List<JikanAnimeEpisode>,
+    val hasNextPage: Boolean,
+)
+@Serializable
+private data class CatalogueResponse(
+    val data: CatalogueData? = null,
+    val errors: List<GraphQlError>? = null,
+) {
+    fun requireData(): CatalogueData {
+        errors?.takeIf { it.isNotEmpty() }?.let { throw IllegalStateException(it.joinToString { error -> error.message }) }
+        return data ?: throw IllegalStateException("AniList returned no catalogue data")
+    }
+}
+
+@Serializable
+private data class MediaListResponse(
+    val data: MediaListData? = null,
+    val errors: List<GraphQlError>? = null,
+)
+
+@Serializable
+private data class GraphQlError(val message: String)
+
+@Serializable
+private data class MediaListData(
+    @kotlinx.serialization.SerialName("Page") val page: MediaListPage,
+)
+
+@Serializable
+private data class MediaListPage(val media: List<CatalogueManga>)
+
+@Serializable
+private data class CatalogueData(
+    @kotlinx.serialization.SerialName("Page") val page: CataloguePageData,
+)
+
+@Serializable
+private data class CataloguePageData(val pageInfo: CataloguePageInfo? = null, val media: List<CatalogueManga>)
+
+@Serializable
+private data class CataloguePageInfo(val hasNextPage: Boolean = false)
+
+@Serializable
+data class CatalogueManga(
+    val id: Long,
+    val idMal: Int? = null,
+    val title: CatalogueTitle,
+    val coverImage: CatalogueCover,
+    val bannerImage: String? = null,
+    val format: String? = null,
+    val status: String? = null,
+    val chapters: Int? = null,
+    val episodes: Int? = null,
+    val description: String? = null,
+    val averageScore: Int? = null,
+    val popularity: Int? = null,
+    val startDate: CatalogueDate? = null,
+    val genres: List<String> = emptyList(),
+    val nextAiringEpisode: CatalogueNextAiringEpisode? = null,
+    val trailer: CatalogueTrailer? = null,
+)
+
+@Serializable
+data class CatalogueTitle(val userPreferred: String, val romaji: String? = null, val english: String? = null, val native: String? = null)
+
+@Serializable
+data class CatalogueCover(val large: String)
+
+@Serializable
+data class CatalogueDate(val year: Int? = null, val month: Int? = null, val day: Int? = null)
+
+
+@Serializable
+data class AiringEpisode(
+    val id: Long,
+    val airingAt: Long,
+    val episode: Int,
+    val media: AiringMedia,
+)
+
+@Serializable
+data class AiringMedia(
+    val id: Long,
+    val title: AiringTitle,
+    val coverImage: CatalogueCover,
+    val format: String? = null,
+)
+
+@Serializable
+data class AiringTitle(val userPreferred: String)
+
+@Serializable
+private data class AiringScheduleResponse(
+    val data: AiringScheduleData? = null,
+    val errors: List<GraphQlError>? = null,
+)
+
+@Serializable
+private data class AiringScheduleData(
+    @kotlinx.serialization.SerialName("Page") val page: AiringSchedulePage,
+)
+
+@Serializable
+private data class AiringSchedulePage(val airingSchedules: List<AiringEpisode> = emptyList())
+
+@Serializable
+data class CatalogueCharacterEdge(
+    val role: String? = null,
+    val node: CatalogueCharacter,
+    val voiceActors: List<CatalogueVoiceActor> = emptyList(),
+)
+
+@Serializable
+data class CatalogueCharacter(
+    val id: Long,
+    val name: CataloguePersonName,
+    val image: CataloguePersonImage,
+)
+
+@Serializable
+data class CatalogueVoiceActor(
+    val id: Long,
+    val name: CataloguePersonName,
+    val image: CataloguePersonImage,
+    val languageV2: String? = null,
+)
+
+@Serializable
+data class CataloguePersonName(val full: String? = null)
+
+@Serializable
+data class CataloguePersonImage(val large: String? = null)
+
+@Serializable
+private data class CharacterResponse(
+    val data: CharacterData? = null,
+    val errors: List<GraphQlError>? = null,
+)
+
+@Serializable
+private data class CharacterData(@kotlinx.serialization.SerialName("Media") val media: CharacterMedia? = null)
+
+@Serializable
+private data class CharacterMedia(val characters: CharacterConnection? = null)
+
+@Serializable
+private data class CharacterConnection(val edges: List<CatalogueCharacterEdge> = emptyList())
+
+@Serializable
+data class CatalogueNextAiringEpisode(
+    val airingAt: Long,
+    val episode: Int,
+)
+
+@Serializable
+data class CatalogueTrailer(val id: String? = null, val site: String? = null)
+}ids, isAdult: false) {
                   id
                   title { userPreferred romaji english native }
                   coverImage { large }
                   bannerImage
+                }
+              }
+            }
+        """.trimIndent()
+
+        private val BY_MAL_IDS_QUERY = """
+            query RykoRisingByMalIds(${'    }
+}
+
+data class CataloguePage(val media: List<CatalogueManga>, val hasNextPage: Boolean)
+
+@Serializable
+private data class JikanEdgeEpisodesResponse(
+    val data: List<JikanAnimeEpisode> = emptyList(),
+    val meta: JikanEdgeMeta? = null,
+)
+
+@Serializable
+private data class JikanEdgeEpisodeDetailsResponse(
+    val data: JikanAnimeEpisodeDetails,
+)
+
+@Serializable
+private data class JikanEdgeMeta(
+    val pagination: JikanEdgePagination? = null,
+)
+
+@Serializable
+private data class JikanEdgePagination(
+    val hasNextPage: Boolean = false,
+)
+
+@Serializable
+data class JikanAnimeEpisode(
+    val number: Int,
+    val url: String? = null,
+    val title: String,
+    val titleJapanese: String? = null,
+    val aired: String? = null,
+    val score: Double? = null,
+    val forumReplies: Int? = null,
+    val filler: Boolean = false,
+    val recap: Boolean = false,
+)
+
+@Serializable
+data class JikanAnimeEpisodeDetails(
+    val malId: Int,
+    val episode: Int,
+    val title: String? = null,
+    val titleAlternative: String? = null,
+    val duration: String? = null,
+    val aired: String? = null,
+    val synopsis: String? = null,
+)
+
+data class JikanEpisodesPage(
+    val episodes: List<JikanAnimeEpisode>,
+    val hasNextPage: Boolean,
+)
+@Serializable
+private data class CatalogueResponse(
+    val data: CatalogueData? = null,
+    val errors: List<GraphQlError>? = null,
+) {
+    fun requireData(): CatalogueData {
+        errors?.takeIf { it.isNotEmpty() }?.let { throw IllegalStateException(it.joinToString { error -> error.message }) }
+        return data ?: throw IllegalStateException("AniList returned no catalogue data")
+    }
+}
+
+@Serializable
+private data class MediaListResponse(
+    val data: MediaListData? = null,
+    val errors: List<GraphQlError>? = null,
+)
+
+@Serializable
+private data class GraphQlError(val message: String)
+
+@Serializable
+private data class MediaListData(
+    @kotlinx.serialization.SerialName("Page") val page: MediaListPage,
+)
+
+@Serializable
+private data class MediaListPage(val media: List<CatalogueManga>)
+
+@Serializable
+private data class CatalogueData(
+    @kotlinx.serialization.SerialName("Page") val page: CataloguePageData,
+)
+
+@Serializable
+private data class CataloguePageData(val pageInfo: CataloguePageInfo? = null, val media: List<CatalogueManga>)
+
+@Serializable
+private data class CataloguePageInfo(val hasNextPage: Boolean = false)
+
+@Serializable
+data class CatalogueManga(
+    val id: Long,
+    val idMal: Int? = null,
+    val title: CatalogueTitle,
+    val coverImage: CatalogueCover,
+    val bannerImage: String? = null,
+    val format: String? = null,
+    val status: String? = null,
+    val chapters: Int? = null,
+    val episodes: Int? = null,
+    val description: String? = null,
+    val averageScore: Int? = null,
+    val popularity: Int? = null,
+    val startDate: CatalogueDate? = null,
+    val genres: List<String> = emptyList(),
+    val nextAiringEpisode: CatalogueNextAiringEpisode? = null,
+    val trailer: CatalogueTrailer? = null,
+)
+
+@Serializable
+data class CatalogueTitle(val userPreferred: String, val romaji: String? = null, val english: String? = null, val native: String? = null)
+
+@Serializable
+data class CatalogueCover(val large: String)
+
+@Serializable
+data class CatalogueDate(val year: Int? = null, val month: Int? = null, val day: Int? = null)
+
+
+@Serializable
+data class AiringEpisode(
+    val id: Long,
+    val airingAt: Long,
+    val episode: Int,
+    val media: AiringMedia,
+)
+
+@Serializable
+data class AiringMedia(
+    val id: Long,
+    val title: AiringTitle,
+    val coverImage: CatalogueCover,
+    val format: String? = null,
+)
+
+@Serializable
+data class AiringTitle(val userPreferred: String)
+
+@Serializable
+private data class AiringScheduleResponse(
+    val data: AiringScheduleData? = null,
+    val errors: List<GraphQlError>? = null,
+)
+
+@Serializable
+private data class AiringScheduleData(
+    @kotlinx.serialization.SerialName("Page") val page: AiringSchedulePage,
+)
+
+@Serializable
+private data class AiringSchedulePage(val airingSchedules: List<AiringEpisode> = emptyList())
+
+@Serializable
+data class CatalogueCharacterEdge(
+    val role: String? = null,
+    val node: CatalogueCharacter,
+    val voiceActors: List<CatalogueVoiceActor> = emptyList(),
+)
+
+@Serializable
+data class CatalogueCharacter(
+    val id: Long,
+    val name: CataloguePersonName,
+    val image: CataloguePersonImage,
+)
+
+@Serializable
+data class CatalogueVoiceActor(
+    val id: Long,
+    val name: CataloguePersonName,
+    val image: CataloguePersonImage,
+    val languageV2: String? = null,
+)
+
+@Serializable
+data class CataloguePersonName(val full: String? = null)
+
+@Serializable
+data class CataloguePersonImage(val large: String? = null)
+
+@Serializable
+private data class CharacterResponse(
+    val data: CharacterData? = null,
+    val errors: List<GraphQlError>? = null,
+)
+
+@Serializable
+private data class CharacterData(@kotlinx.serialization.SerialName("Media") val media: CharacterMedia? = null)
+
+@Serializable
+private data class CharacterMedia(val characters: CharacterConnection? = null)
+
+@Serializable
+private data class CharacterConnection(val edges: List<CatalogueCharacterEdge> = emptyList())
+
+@Serializable
+data class CatalogueNextAiringEpisode(
+    val airingAt: Long,
+    val episode: Int,
+)
+
+@Serializable
+data class CatalogueTrailer(val id: String? = null, val site: String? = null)
+}type: MediaType!, ${'    }
+}
+
+data class CataloguePage(val media: List<CatalogueManga>, val hasNextPage: Boolean)
+
+@Serializable
+private data class JikanEdgeEpisodesResponse(
+    val data: List<JikanAnimeEpisode> = emptyList(),
+    val meta: JikanEdgeMeta? = null,
+)
+
+@Serializable
+private data class JikanEdgeEpisodeDetailsResponse(
+    val data: JikanAnimeEpisodeDetails,
+)
+
+@Serializable
+private data class JikanEdgeMeta(
+    val pagination: JikanEdgePagination? = null,
+)
+
+@Serializable
+private data class JikanEdgePagination(
+    val hasNextPage: Boolean = false,
+)
+
+@Serializable
+data class JikanAnimeEpisode(
+    val number: Int,
+    val url: String? = null,
+    val title: String,
+    val titleJapanese: String? = null,
+    val aired: String? = null,
+    val score: Double? = null,
+    val forumReplies: Int? = null,
+    val filler: Boolean = false,
+    val recap: Boolean = false,
+)
+
+@Serializable
+data class JikanAnimeEpisodeDetails(
+    val malId: Int,
+    val episode: Int,
+    val title: String? = null,
+    val titleAlternative: String? = null,
+    val duration: String? = null,
+    val aired: String? = null,
+    val synopsis: String? = null,
+)
+
+data class JikanEpisodesPage(
+    val episodes: List<JikanAnimeEpisode>,
+    val hasNextPage: Boolean,
+)
+@Serializable
+private data class CatalogueResponse(
+    val data: CatalogueData? = null,
+    val errors: List<GraphQlError>? = null,
+) {
+    fun requireData(): CatalogueData {
+        errors?.takeIf { it.isNotEmpty() }?.let { throw IllegalStateException(it.joinToString { error -> error.message }) }
+        return data ?: throw IllegalStateException("AniList returned no catalogue data")
+    }
+}
+
+@Serializable
+private data class MediaListResponse(
+    val data: MediaListData? = null,
+    val errors: List<GraphQlError>? = null,
+)
+
+@Serializable
+private data class GraphQlError(val message: String)
+
+@Serializable
+private data class MediaListData(
+    @kotlinx.serialization.SerialName("Page") val page: MediaListPage,
+)
+
+@Serializable
+private data class MediaListPage(val media: List<CatalogueManga>)
+
+@Serializable
+private data class CatalogueData(
+    @kotlinx.serialization.SerialName("Page") val page: CataloguePageData,
+)
+
+@Serializable
+private data class CataloguePageData(val pageInfo: CataloguePageInfo? = null, val media: List<CatalogueManga>)
+
+@Serializable
+private data class CataloguePageInfo(val hasNextPage: Boolean = false)
+
+@Serializable
+data class CatalogueManga(
+    val id: Long,
+    val idMal: Int? = null,
+    val title: CatalogueTitle,
+    val coverImage: CatalogueCover,
+    val bannerImage: String? = null,
+    val format: String? = null,
+    val status: String? = null,
+    val chapters: Int? = null,
+    val episodes: Int? = null,
+    val description: String? = null,
+    val averageScore: Int? = null,
+    val popularity: Int? = null,
+    val startDate: CatalogueDate? = null,
+    val genres: List<String> = emptyList(),
+    val nextAiringEpisode: CatalogueNextAiringEpisode? = null,
+    val trailer: CatalogueTrailer? = null,
+)
+
+@Serializable
+data class CatalogueTitle(val userPreferred: String, val romaji: String? = null, val english: String? = null, val native: String? = null)
+
+@Serializable
+data class CatalogueCover(val large: String)
+
+@Serializable
+data class CatalogueDate(val year: Int? = null, val month: Int? = null, val day: Int? = null)
+
+
+@Serializable
+data class AiringEpisode(
+    val id: Long,
+    val airingAt: Long,
+    val episode: Int,
+    val media: AiringMedia,
+)
+
+@Serializable
+data class AiringMedia(
+    val id: Long,
+    val title: AiringTitle,
+    val coverImage: CatalogueCover,
+    val format: String? = null,
+)
+
+@Serializable
+data class AiringTitle(val userPreferred: String)
+
+@Serializable
+private data class AiringScheduleResponse(
+    val data: AiringScheduleData? = null,
+    val errors: List<GraphQlError>? = null,
+)
+
+@Serializable
+private data class AiringScheduleData(
+    @kotlinx.serialization.SerialName("Page") val page: AiringSchedulePage,
+)
+
+@Serializable
+private data class AiringSchedulePage(val airingSchedules: List<AiringEpisode> = emptyList())
+
+@Serializable
+data class CatalogueCharacterEdge(
+    val role: String? = null,
+    val node: CatalogueCharacter,
+    val voiceActors: List<CatalogueVoiceActor> = emptyList(),
+)
+
+@Serializable
+data class CatalogueCharacter(
+    val id: Long,
+    val name: CataloguePersonName,
+    val image: CataloguePersonImage,
+)
+
+@Serializable
+data class CatalogueVoiceActor(
+    val id: Long,
+    val name: CataloguePersonName,
+    val image: CataloguePersonImage,
+    val languageV2: String? = null,
+)
+
+@Serializable
+data class CataloguePersonName(val full: String? = null)
+
+@Serializable
+data class CataloguePersonImage(val large: String? = null)
+
+@Serializable
+private data class CharacterResponse(
+    val data: CharacterData? = null,
+    val errors: List<GraphQlError>? = null,
+)
+
+@Serializable
+private data class CharacterData(@kotlinx.serialization.SerialName("Media") val media: CharacterMedia? = null)
+
+@Serializable
+private data class CharacterMedia(val characters: CharacterConnection? = null)
+
+@Serializable
+private data class CharacterConnection(val edges: List<CatalogueCharacterEdge> = emptyList())
+
+@Serializable
+data class CatalogueNextAiringEpisode(
+    val airingAt: Long,
+    val episode: Int,
+)
+
+@Serializable
+data class CatalogueTrailer(val id: String? = null, val site: String? = null)
+}ids: [Int]) {
+              Page(perPage: 50) {
+                media(type: ${'    }
+}
+
+data class CataloguePage(val media: List<CatalogueManga>, val hasNextPage: Boolean)
+
+@Serializable
+private data class JikanEdgeEpisodesResponse(
+    val data: List<JikanAnimeEpisode> = emptyList(),
+    val meta: JikanEdgeMeta? = null,
+)
+
+@Serializable
+private data class JikanEdgeEpisodeDetailsResponse(
+    val data: JikanAnimeEpisodeDetails,
+)
+
+@Serializable
+private data class JikanEdgeMeta(
+    val pagination: JikanEdgePagination? = null,
+)
+
+@Serializable
+private data class JikanEdgePagination(
+    val hasNextPage: Boolean = false,
+)
+
+@Serializable
+data class JikanAnimeEpisode(
+    val number: Int,
+    val url: String? = null,
+    val title: String,
+    val titleJapanese: String? = null,
+    val aired: String? = null,
+    val score: Double? = null,
+    val forumReplies: Int? = null,
+    val filler: Boolean = false,
+    val recap: Boolean = false,
+)
+
+@Serializable
+data class JikanAnimeEpisodeDetails(
+    val malId: Int,
+    val episode: Int,
+    val title: String? = null,
+    val titleAlternative: String? = null,
+    val duration: String? = null,
+    val aired: String? = null,
+    val synopsis: String? = null,
+)
+
+data class JikanEpisodesPage(
+    val episodes: List<JikanAnimeEpisode>,
+    val hasNextPage: Boolean,
+)
+@Serializable
+private data class CatalogueResponse(
+    val data: CatalogueData? = null,
+    val errors: List<GraphQlError>? = null,
+) {
+    fun requireData(): CatalogueData {
+        errors?.takeIf { it.isNotEmpty() }?.let { throw IllegalStateException(it.joinToString { error -> error.message }) }
+        return data ?: throw IllegalStateException("AniList returned no catalogue data")
+    }
+}
+
+@Serializable
+private data class MediaListResponse(
+    val data: MediaListData? = null,
+    val errors: List<GraphQlError>? = null,
+)
+
+@Serializable
+private data class GraphQlError(val message: String)
+
+@Serializable
+private data class MediaListData(
+    @kotlinx.serialization.SerialName("Page") val page: MediaListPage,
+)
+
+@Serializable
+private data class MediaListPage(val media: List<CatalogueManga>)
+
+@Serializable
+private data class CatalogueData(
+    @kotlinx.serialization.SerialName("Page") val page: CataloguePageData,
+)
+
+@Serializable
+private data class CataloguePageData(val pageInfo: CataloguePageInfo? = null, val media: List<CatalogueManga>)
+
+@Serializable
+private data class CataloguePageInfo(val hasNextPage: Boolean = false)
+
+@Serializable
+data class CatalogueManga(
+    val id: Long,
+    val idMal: Int? = null,
+    val title: CatalogueTitle,
+    val coverImage: CatalogueCover,
+    val bannerImage: String? = null,
+    val format: String? = null,
+    val status: String? = null,
+    val chapters: Int? = null,
+    val episodes: Int? = null,
+    val description: String? = null,
+    val averageScore: Int? = null,
+    val popularity: Int? = null,
+    val startDate: CatalogueDate? = null,
+    val genres: List<String> = emptyList(),
+    val nextAiringEpisode: CatalogueNextAiringEpisode? = null,
+    val trailer: CatalogueTrailer? = null,
+)
+
+@Serializable
+data class CatalogueTitle(val userPreferred: String, val romaji: String? = null, val english: String? = null, val native: String? = null)
+
+@Serializable
+data class CatalogueCover(val large: String)
+
+@Serializable
+data class CatalogueDate(val year: Int? = null, val month: Int? = null, val day: Int? = null)
+
+
+@Serializable
+data class AiringEpisode(
+    val id: Long,
+    val airingAt: Long,
+    val episode: Int,
+    val media: AiringMedia,
+)
+
+@Serializable
+data class AiringMedia(
+    val id: Long,
+    val title: AiringTitle,
+    val coverImage: CatalogueCover,
+    val format: String? = null,
+)
+
+@Serializable
+data class AiringTitle(val userPreferred: String)
+
+@Serializable
+private data class AiringScheduleResponse(
+    val data: AiringScheduleData? = null,
+    val errors: List<GraphQlError>? = null,
+)
+
+@Serializable
+private data class AiringScheduleData(
+    @kotlinx.serialization.SerialName("Page") val page: AiringSchedulePage,
+)
+
+@Serializable
+private data class AiringSchedulePage(val airingSchedules: List<AiringEpisode> = emptyList())
+
+@Serializable
+data class CatalogueCharacterEdge(
+    val role: String? = null,
+    val node: CatalogueCharacter,
+    val voiceActors: List<CatalogueVoiceActor> = emptyList(),
+)
+
+@Serializable
+data class CatalogueCharacter(
+    val id: Long,
+    val name: CataloguePersonName,
+    val image: CataloguePersonImage,
+)
+
+@Serializable
+data class CatalogueVoiceActor(
+    val id: Long,
+    val name: CataloguePersonName,
+    val image: CataloguePersonImage,
+    val languageV2: String? = null,
+)
+
+@Serializable
+data class CataloguePersonName(val full: String? = null)
+
+@Serializable
+data class CataloguePersonImage(val large: String? = null)
+
+@Serializable
+private data class CharacterResponse(
+    val data: CharacterData? = null,
+    val errors: List<GraphQlError>? = null,
+)
+
+@Serializable
+private data class CharacterData(@kotlinx.serialization.SerialName("Media") val media: CharacterMedia? = null)
+
+@Serializable
+private data class CharacterMedia(val characters: CharacterConnection? = null)
+
+@Serializable
+private data class CharacterConnection(val edges: List<CatalogueCharacterEdge> = emptyList())
+
+@Serializable
+data class CatalogueNextAiringEpisode(
+    val airingAt: Long,
+    val episode: Int,
+)
+
+@Serializable
+data class CatalogueTrailer(val id: String? = null, val site: String? = null)
+}type, idMal_in: ${'    }
+}
+
+data class CataloguePage(val media: List<CatalogueManga>, val hasNextPage: Boolean)
+
+@Serializable
+private data class JikanEdgeEpisodesResponse(
+    val data: List<JikanAnimeEpisode> = emptyList(),
+    val meta: JikanEdgeMeta? = null,
+)
+
+@Serializable
+private data class JikanEdgeEpisodeDetailsResponse(
+    val data: JikanAnimeEpisodeDetails,
+)
+
+@Serializable
+private data class JikanEdgeMeta(
+    val pagination: JikanEdgePagination? = null,
+)
+
+@Serializable
+private data class JikanEdgePagination(
+    val hasNextPage: Boolean = false,
+)
+
+@Serializable
+data class JikanAnimeEpisode(
+    val number: Int,
+    val url: String? = null,
+    val title: String,
+    val titleJapanese: String? = null,
+    val aired: String? = null,
+    val score: Double? = null,
+    val forumReplies: Int? = null,
+    val filler: Boolean = false,
+    val recap: Boolean = false,
+)
+
+@Serializable
+data class JikanAnimeEpisodeDetails(
+    val malId: Int,
+    val episode: Int,
+    val title: String? = null,
+    val titleAlternative: String? = null,
+    val duration: String? = null,
+    val aired: String? = null,
+    val synopsis: String? = null,
+)
+
+data class JikanEpisodesPage(
+    val episodes: List<JikanAnimeEpisode>,
+    val hasNextPage: Boolean,
+)
+@Serializable
+private data class CatalogueResponse(
+    val data: CatalogueData? = null,
+    val errors: List<GraphQlError>? = null,
+) {
+    fun requireData(): CatalogueData {
+        errors?.takeIf { it.isNotEmpty() }?.let { throw IllegalStateException(it.joinToString { error -> error.message }) }
+        return data ?: throw IllegalStateException("AniList returned no catalogue data")
+    }
+}
+
+@Serializable
+private data class MediaListResponse(
+    val data: MediaListData? = null,
+    val errors: List<GraphQlError>? = null,
+)
+
+@Serializable
+private data class GraphQlError(val message: String)
+
+@Serializable
+private data class MediaListData(
+    @kotlinx.serialization.SerialName("Page") val page: MediaListPage,
+)
+
+@Serializable
+private data class MediaListPage(val media: List<CatalogueManga>)
+
+@Serializable
+private data class CatalogueData(
+    @kotlinx.serialization.SerialName("Page") val page: CataloguePageData,
+)
+
+@Serializable
+private data class CataloguePageData(val pageInfo: CataloguePageInfo? = null, val media: List<CatalogueManga>)
+
+@Serializable
+private data class CataloguePageInfo(val hasNextPage: Boolean = false)
+
+@Serializable
+data class CatalogueManga(
+    val id: Long,
+    val idMal: Int? = null,
+    val title: CatalogueTitle,
+    val coverImage: CatalogueCover,
+    val bannerImage: String? = null,
+    val format: String? = null,
+    val status: String? = null,
+    val chapters: Int? = null,
+    val episodes: Int? = null,
+    val description: String? = null,
+    val averageScore: Int? = null,
+    val popularity: Int? = null,
+    val startDate: CatalogueDate? = null,
+    val genres: List<String> = emptyList(),
+    val nextAiringEpisode: CatalogueNextAiringEpisode? = null,
+    val trailer: CatalogueTrailer? = null,
+)
+
+@Serializable
+data class CatalogueTitle(val userPreferred: String, val romaji: String? = null, val english: String? = null, val native: String? = null)
+
+@Serializable
+data class CatalogueCover(val large: String)
+
+@Serializable
+data class CatalogueDate(val year: Int? = null, val month: Int? = null, val day: Int? = null)
+
+
+@Serializable
+data class AiringEpisode(
+    val id: Long,
+    val airingAt: Long,
+    val episode: Int,
+    val media: AiringMedia,
+)
+
+@Serializable
+data class AiringMedia(
+    val id: Long,
+    val title: AiringTitle,
+    val coverImage: CatalogueCover,
+    val format: String? = null,
+)
+
+@Serializable
+data class AiringTitle(val userPreferred: String)
+
+@Serializable
+private data class AiringScheduleResponse(
+    val data: AiringScheduleData? = null,
+    val errors: List<GraphQlError>? = null,
+)
+
+@Serializable
+private data class AiringScheduleData(
+    @kotlinx.serialization.SerialName("Page") val page: AiringSchedulePage,
+)
+
+@Serializable
+private data class AiringSchedulePage(val airingSchedules: List<AiringEpisode> = emptyList())
+
+@Serializable
+data class CatalogueCharacterEdge(
+    val role: String? = null,
+    val node: CatalogueCharacter,
+    val voiceActors: List<CatalogueVoiceActor> = emptyList(),
+)
+
+@Serializable
+data class CatalogueCharacter(
+    val id: Long,
+    val name: CataloguePersonName,
+    val image: CataloguePersonImage,
+)
+
+@Serializable
+data class CatalogueVoiceActor(
+    val id: Long,
+    val name: CataloguePersonName,
+    val image: CataloguePersonImage,
+    val languageV2: String? = null,
+)
+
+@Serializable
+data class CataloguePersonName(val full: String? = null)
+
+@Serializable
+data class CataloguePersonImage(val large: String? = null)
+
+@Serializable
+private data class CharacterResponse(
+    val data: CharacterData? = null,
+    val errors: List<GraphQlError>? = null,
+)
+
+@Serializable
+private data class CharacterData(@kotlinx.serialization.SerialName("Media") val media: CharacterMedia? = null)
+
+@Serializable
+private data class CharacterMedia(val characters: CharacterConnection? = null)
+
+@Serializable
+private data class CharacterConnection(val edges: List<CatalogueCharacterEdge> = emptyList())
+
+@Serializable
+data class CatalogueNextAiringEpisode(
+    val airingAt: Long,
+    val episode: Int,
+)
+
+@Serializable
+data class CatalogueTrailer(val id: String? = null, val site: String? = null)
+}ids, isAdult: false) {
+                  id
+                  idMal
+                  type
+                  title { userPreferred romaji english native }
+                  coverImage { large extraLarge }
+                  bannerImage
+                  description(asHtml: false)
+                  format
+                  status
+                  averageScore
+                  episodes
+                  chapters
+                  genres
+                  startDate { year }
+                  synonyms
+                  externalLinks { site url type }
+                  trailer { id site }
+                  nextAiringEpisode { airingAt episode }
                 }
               }
             }
@@ -579,3 +2345,5 @@ data class CatalogueNextAiringEpisode(
 
 @Serializable
 data class CatalogueTrailer(val id: String? = null, val site: String? = null)
+
+data class RisingCatalogueItem(val media: CatalogueManga, val growth: Double)
