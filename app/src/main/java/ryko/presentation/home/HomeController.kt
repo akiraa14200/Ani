@@ -80,14 +80,18 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import android.widget.FrameLayout
 import coil3.compose.AsyncImage
 import eu.kanade.tachiyomi.data.track.anilist.AnilistCatalogueApi
 import eu.kanade.tachiyomi.data.track.anilist.CatalogueManga
 import eu.kanade.tachiyomi.data.track.anilist.CatalogueCharacterEdge
 import eu.kanade.tachiyomi.data.track.anilist.AiringEpisode
+import eu.kanade.tachiyomi.data.database.models.Manga
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.ui.base.controller.BaseComposeController
 import eu.kanade.tachiyomi.ui.manga.MangaDetailsController
+import com.bluelinelabs.conductor.RouterTransaction
 import eu.kanade.tachiyomi.ui.source.BrowseController
 import eu.kanade.tachiyomi.util.view.withFadeTransaction
 import kotlinx.coroutines.delay
@@ -110,6 +114,20 @@ private enum class HomeMode { Anime, Manga }
 
 class HomeController : BaseComposeController() {
 
+    private var embeddedChapterMangaId: Long? = null
+
+    private fun attachChapterList(container: FrameLayout, manga: Manga) {
+        val childRouter = getChildRouter(container, "catalogue-detail-chapters")
+        if (embeddedChapterMangaId != manga.id) {
+            childRouter.setRoot(
+                RouterTransaction.with(
+                    MangaDetailsController(manga, fromCatalogue = true, chapterListOnly = true),
+                ),
+            )
+            embeddedChapterMangaId = manga.id
+        }
+    }
+
     private val catalogueApi by lazy {
         AnilistCatalogueApi(Injekt.get<NetworkHelper>().client, Injekt.get<Json>())
     }
@@ -127,6 +145,7 @@ class HomeController : BaseComposeController() {
         var selectedMedia by remember { mutableStateOf<CatalogueManga?>(null) }
         var selectedMediaType by remember { mutableStateOf("ANIME") }
         var showReadPicker by remember { mutableStateOf(false) }
+        var selectedChapterManga by remember { mutableStateOf<Manga?>(null) }
 
         val selected = selectedMedia
         if (selected != null) {
@@ -134,8 +153,14 @@ class HomeController : BaseComposeController() {
                 media = selected,
                 type = selectedMediaType,
                 catalogueApi = catalogueApi,
-                onBack = { selectedMedia = null },
+                onBack = {
+                    selectedMedia = null
+                    selectedChapterManga = null
+                    embeddedChapterMangaId = null
+                },
                 onRead = { showReadPicker = true },
+                selectedChapterManga = selectedChapterManga,
+                onChapterHostReady = ::attachChapterList,
             )
             if (showReadPicker && selectedMediaType == "MANGA") {
                 ExtensionReadPicker(
@@ -144,10 +169,7 @@ class HomeController : BaseComposeController() {
                     onDismiss = { showReadPicker = false },
                     onMangaSelected = { sourceManga ->
                         showReadPicker = false
-                        router.pushController(
-                            MangaDetailsController(sourceManga, fromCatalogue = true, chapterListOnly = true)
-                                .withFadeTransaction(),
-                        )
+                        selectedChapterManga = sourceManga
                     },
                 )
             }
@@ -851,6 +873,8 @@ private fun CatalogueDetail(
     catalogueApi: AnilistCatalogueApi,
     onBack: () -> Unit,
     onRead: () -> Unit,
+    selectedChapterManga: Manga?,
+    onChapterHostReady: (FrameLayout, Manga) -> Unit,
 ) {
     var synopsisExpanded by rememberSaveable(media.id) { mutableStateOf(false) }
     var selectedTab by rememberSaveable(media.id) { mutableStateOf(CatalogueDetailTab.Overview) }
@@ -1204,10 +1228,27 @@ private fun CatalogueDetail(
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                             if (isManga) {
-                                Button(onClick = onRead, modifier = Modifier.fillMaxWidth()) {
-                                    Icon(Icons.Default.BookmarkBorder, contentDescription = null)
-                                    Spacer(Modifier.width(8.dp))
-                                    Text("Find chapters")
+                                val chapterManga = selectedChapterManga
+                                if (chapterManga == null) {
+                                    Button(onClick = onRead, modifier = Modifier.fillMaxWidth()) {
+                                        Icon(Icons.Default.BookmarkBorder, contentDescription = null)
+                                        Spacer(Modifier.width(8.dp))
+                                        Text("Find chapters")
+                                    }
+                                } else {
+                                    Text(
+                                        "Chapters from ${chapterManga.title}",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    AndroidView(
+                                        modifier = Modifier.fillMaxWidth().heightIn(min = 420.dp),
+                                        factory = { context -> FrameLayout(context).apply { id = android.view.View.generateViewId() } },
+                                        update = { container -> onChapterHostReady(container, chapterManga) },
+                                    )
+                                    TextButton(onClick = onRead) {
+                                        Text("Choose another extension entry")
+                                    }
                                 }
                             } else {
                                 OutlinedButton(
