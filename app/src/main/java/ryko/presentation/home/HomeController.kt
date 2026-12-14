@@ -90,6 +90,7 @@ import android.view.Menu
 import android.view.MenuInflater
 import android.view.MenuItem
 import coil3.compose.AsyncImage
+import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.track.anilist.AnilistCatalogueApi
 import eu.kanade.tachiyomi.data.track.anilist.CatalogueManga
 import eu.kanade.tachiyomi.data.track.anilist.CatalogueCharacterEdge
