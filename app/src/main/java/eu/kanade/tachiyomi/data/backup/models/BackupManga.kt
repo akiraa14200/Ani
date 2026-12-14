@@ -60,6 +60,9 @@ data class BackupManga(
     // skipping 803 due to using duplicate value in previous builds
     @ProtoNumber(804) var customDescription: String? = null,
     @ProtoNumber(805) var customGenre: List<String>? = null,
+
+    // Ryko integration metadata. Optional so legacy Mihon/Tachiyomi backups remain compatible.
+    @ProtoNumber(113) var rykoLink: BackupRykoLink? = null,
 ) {
     fun getMangaImpl(): MangaImpl {
         return MangaImpl(
@@ -150,5 +153,38 @@ data class BackupManga(
                 }
             }
         }
+    }
+}
+
+@Serializable
+data class BackupRykoLink(
+    @ProtoNumber(1) val anilistMediaId: Long,
+    @ProtoNumber(2) val sourceId: Long,
+    @ProtoNumber(3) val sourceUrl: String,
+    @ProtoNumber(4) val sourceTitle: String,
+    @ProtoNumber(5) val sourceName: String,
+    @ProtoNumber(6) val createdAt: Long,
+    @ProtoNumber(7) val updatedAt: Long,
+) {
+    companion object {
+        fun mapper(
+            id: Long,
+            anilistMediaId: Long,
+            mangaId: Long,
+            sourceId: Long,
+            sourceUrl: String,
+            sourceTitle: String,
+            sourceName: String,
+            createdAt: Long,
+            updatedAt: Long,
+        ) = BackupRykoLink(
+            anilistMediaId = anilistMediaId,
+            sourceId = sourceId,
+            sourceUrl = sourceUrl,
+            sourceTitle = sourceTitle,
+            sourceName = sourceName,
+            createdAt = createdAt,
+            updatedAt = updatedAt,
+        )
     }
 }
