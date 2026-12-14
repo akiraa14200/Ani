@@ -87,7 +87,7 @@ import eu.kanade.tachiyomi.data.track.anilist.AnilistCatalogueApi
 import eu.kanade.tachiyomi.data.track.anilist.CatalogueManga
 import eu.kanade.tachiyomi.data.track.anilist.CatalogueCharacterEdge
 import eu.kanade.tachiyomi.data.track.anilist.AiringEpisode
-import eu.kanade.tachiyomi.data.database.models.Manga
+import eu.kanade.tachiyomi.domain.manga.models.Manga
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.ui.base.controller.BaseComposeController
 import eu.kanade.tachiyomi.ui.manga.MangaDetailsController
