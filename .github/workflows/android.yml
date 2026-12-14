@@ -1,6 +1,7 @@
 name: Build Ryko Dev Release APK
 
 # v1 baseline build lane
+# Rebuild after separating Read and Find Chapters navigation.
 
 env:
   ANDROID_HOME: /usr/local/lib/android/sdk
