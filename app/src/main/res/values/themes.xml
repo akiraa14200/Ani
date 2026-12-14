@@ -38,8 +38,8 @@
         <item name="colorOnBackground">@color/ryko_m3_on_background</item>
         <item name="colorBackgroundFloating">?colorSurface</item>
 
-        <item name="colorTertiary">@color/download_badge</item>
-        <item name="colorOnTertiary">@color/black</item>
+        <item name="colorTertiary">@color/downloadBadgeDayNight</item>
+        <item name="colorOnTertiary">@color/colorOnDownloadBadgeDayNight</item>
 
         <item name="readerBackground">@color/primaryVariantTachiyomi</item>
         <item name="android:listSelector">?attr/colorSecondary</item>
@@ -53,8 +53,10 @@
         <item name="materialCardViewElevatedStyle">@style/Widget.Tachiyomi.CardView.Elevated</item>
         <item name="switchPreferenceCompatStyle">@style/Widget.Tachiyomi.SwitchPreferenceCompat</item>
         <item name="android:colorBackground">?background</item>
-        <item name="android:textColorSecondary">@color/text_color_secondary</item>
-        <item name="android:textColorHint">@color/text_color_hint</item>
+        <!-- Keep legacy Android text in sync with the active Ryko surface palette. -->
+        <item name="android:textColorPrimary">?attr/colorOnSurface</item>
+        <item name="android:textColorSecondary">?attr/colorOnSurfaceVariant</item>
+        <item name="android:textColorHint">?attr/colorOnSurfaceVariant</item>
         <item name="textAppearanceButton">@style/TextAppearance.Tachiyomi.Button</item>
         <item name="textAppearanceBodySecondary">@style/TextAppearance.Tachiyomi.BodySecondary</item>
         <item name="android:textColorPrimaryInverse">@color/textColorPrimaryInverse</item>
