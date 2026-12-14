@@ -90,6 +90,7 @@ import eu.kanade.tachiyomi.data.track.anilist.CatalogueManga
 import eu.kanade.tachiyomi.data.track.anilist.CatalogueCharacterEdge
 import eu.kanade.tachiyomi.data.track.anilist.AiringEpisode
 import eu.kanade.tachiyomi.domain.manga.models.Manga
+import eu.kanade.tachiyomi.source.SourceManager
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.ui.base.controller.BaseComposeController
 import eu.kanade.tachiyomi.ui.manga.MangaDetailsController
@@ -1291,6 +1292,9 @@ private fun CatalogueDetail(
                                         Text("Find chapters")
                                     }
                                 } else {
+                                    val chapterSourceName = remember(chapterManga.source) {
+                                        Injekt.get<SourceManager>().getOrStub(chapterManga.source).name
+                                    }
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         verticalAlignment = Alignment.CenterVertically,
@@ -1303,6 +1307,11 @@ private fun CatalogueDetail(
                                                 fontWeight = FontWeight.SemiBold,
                                                 maxLines = 2,
                                                 overflow = TextOverflow.Ellipsis,
+                                            )
+                                            Text(
+                                                "Source: $chapterSourceName",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
                                             Text(
                                                 when {
@@ -1354,18 +1363,20 @@ private fun CatalogueDetail(
                                             style = MaterialTheme.typography.bodySmall,
                                         )
                                     }
-                                    AndroidView(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(560.dp)
-                                            .nestedScroll(rememberNestedScrollInteropConnection()),
-                                        factory = { context -> FrameLayout(context).apply { id = android.view.View.generateViewId() } },
-                                        update = { container ->
-                                            onChapterHostReady(container, chapterManga) { state ->
-                                                chapterListState = state
-                                            }
-                                        },
-                                    )
+                                    if (chapterListState.totalCount > 0 || chapterListState.isLoading) {
+                                        AndroidView(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(560.dp)
+                                                .nestedScroll(rememberNestedScrollInteropConnection()),
+                                            factory = { context -> FrameLayout(context).apply { id = android.view.View.generateViewId() } },
+                                            update = { container ->
+                                                onChapterHostReady(container, chapterManga) { state ->
+                                                    chapterListState = state
+                                                }
+                                            },
+                                        )
+                                    }
                                     TextButton(onClick = onFindChapters) {
                                         Text("Choose another extension entry")
                                     }
