@@ -120,6 +120,7 @@ class MangaDetailsPresenter(
     private val downloadManager: DownloadManager = Injekt.get(),
     private val chapterFilter: ChapterFilter = Injekt.get(),
     private val storageManager: StorageManager = Injekt.get(),
+    private val forceFetchChapters: Boolean = false,
 ) : BaseCoroutinePresenter<MangaDetailsController>(),
     DownloadQueue.Listener {
     private val getAvailableScanlators: GetAvailableScanlators by injectLazy()
@@ -250,7 +251,7 @@ class MangaDetailsPresenter(
             .launchIn(presenterScope)
 
         val fetchMangaNeeded = !manga.initialized
-        val fetchChaptersNeeded = embeddedChapterList || runBlocking { getChaptersNow() }.isEmpty()
+        val fetchChaptersNeeded = forceFetchChapters || runBlocking { getChaptersNow() }.isEmpty()
 
         presenterScope.launch {
             isLoading = true
