@@ -173,7 +173,7 @@ class RisingController : BaseComposeController() {
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    "${category.label.uppercase()}  •  ${if (period == RisingPeriod.Weekly) "7-DAY WINDOW" else "CALENDAR MONTH"}",
+                    "${category.label.uppercase()}  •  ${if (period == RisingPeriod.Weekly) "7-DAY WINDOW" else "30-DAY WINDOW"}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -293,7 +293,7 @@ class RisingController : BaseComposeController() {
                         )
                     }
                     Text(
-                        "Rankings will combine popularity growth, daily trending activity, in-progress audience growth and a smaller quality signal. Each category gets its own chart.",
+                        "Ranked by measured MyAnimeList member growth over the selected 7-day or 30-day window. Tenrai refreshes these rankings daily; Ryko matches each result to its AniList ID for artwork and navigation.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
