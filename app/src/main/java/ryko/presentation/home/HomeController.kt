@@ -89,6 +89,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import eu.kanade.tachiyomi.data.track.anilist.AnilistCatalogueApi
 import eu.kanade.tachiyomi.data.track.anilist.CatalogueManga
+import eu.kanade.tachiyomi.data.track.anilist.RisingCatalogueItem
 import eu.kanade.tachiyomi.data.track.anilist.CatalogueCharacterEdge
 import eu.kanade.tachiyomi.data.track.anilist.AiringEpisode
 import eu.kanade.tachiyomi.data.track.anilist.AniListTokenStore
@@ -259,6 +260,7 @@ private class HomeFeedState {
     var trending by mutableStateOf<List<CatalogueManga>>(emptyList())
     var popular by mutableStateOf<List<CatalogueManga>>(emptyList())
     var updated by mutableStateOf<List<CatalogueManga>>(emptyList())
+    var rising by mutableStateOf<List<RisingCatalogueItem>>(emptyList())
     var slides by mutableStateOf<List<CarouselMedia>>(emptyList())
     var airingEpisodes by mutableStateOf<List<AiringEpisode>>(emptyList())
     var airingLoading by mutableStateOf(true)
@@ -308,6 +310,10 @@ private fun AniListHomeFeed(
         runCatching { catalogueApi.discover(type, "UPDATED_AT_DESC", force) }
             .onSuccess { feedState.updated = it }
             .onFailure { failures += "Recently updated: ${it.message ?: "unavailable"}" }
+        runCatching {
+            catalogueApi.getRisingMedia(if (type == "ANIME") "ANIME" else "MANHWA", "7d", force)
+        }.onSuccess { feedState.rising = it }
+            .onFailure { failures += "Rising: ${it.message ?: "unavailable"}" }
         if (type == "ANIME") {
             feedState.airingLoading = true
             val now = System.currentTimeMillis() / 1000L
@@ -355,7 +361,7 @@ private fun AniListHomeFeed(
 
         item(key = "rising-30-$type") {
             RisingHomeSection(
-                media = trending.ifEmpty { popular }.take(30),
+                media = rising.map { it.media }.take(30),
                 onOpenRising = onOpenRising,
                 onMediaClick = onMediaClick,
             )
