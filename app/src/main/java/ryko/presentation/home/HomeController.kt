@@ -130,6 +130,7 @@ class HomeController : BaseComposeController() {
     private fun attachChapterList(
         container: FrameLayout,
         manga: Manga,
+        onChangeSource: () -> Unit,
         onStateChanged: (EmbeddedChapterListState) -> Unit,
     ) {
         val childRouter = getChildRouter(container, "catalogue-detail-chapters")
@@ -143,7 +144,7 @@ class HomeController : BaseComposeController() {
             controller.onChapterListStateChanged = { total, visible, loading, error ->
                 onStateChanged(EmbeddedChapterListState(total, visible, loading, error))
             }
-            controller.onChangeSourceRequested = onFindChapters
+            controller.onChangeSourceRequested = onChangeSource
             childRouter.setRoot(RouterTransaction.with(controller))
             embeddedChapterController = controller
             embeddedChapterMangaId = manga.id
@@ -151,7 +152,7 @@ class HomeController : BaseComposeController() {
             embeddedChapterController?.onChapterListStateChanged = { total, visible, loading, error ->
                 onStateChanged(EmbeddedChapterListState(total, visible, loading, error))
             }
-            embeddedChapterController?.onChangeSourceRequested = onFindChapters
+            embeddedChapterController?.onChangeSourceRequested = onChangeSource
         }
     }
 
@@ -929,7 +930,7 @@ private fun CatalogueDetail(
     onRead: () -> Unit,
     onFindChapters: () -> Unit,
     selectedChapterManga: Manga?,
-    onChapterHostReady: (FrameLayout, Manga, (EmbeddedChapterListState) -> Unit) -> Unit,
+    onChapterHostReady: (FrameLayout, Manga, () -> Unit, (EmbeddedChapterListState) -> Unit) -> Unit,
     chapterListRefresh: () -> Unit,
     chapterListSortFilter: () -> Unit,
 ) {
@@ -1327,7 +1328,7 @@ private fun CatalogueDetail(
                                     }
                                 },
                                 update = { container ->
-                                    onChapterHostReady(container, chapterManga) { state ->
+                                    onChapterHostReady(container, chapterManga, onFindChapters) { state ->
                                         chapterListState = state
                                     }
                                 },
