@@ -101,6 +101,8 @@ class ExtensionManagerScreen : Screen() {
         var query by remember { mutableStateOf("") }
         var refreshing by remember { mutableStateOf(false) }
         var pendingTrust by remember { mutableStateOf<Extension.Untrusted?>(null) }
+        var trustFailure by remember { mutableStateOf<String?>(null) }
+        var trusting by remember { mutableStateOf(false) }
         var pendingUninstall by remember { mutableStateOf<Extension?>(null) }
         val progress = remember { mutableStateMapOf<String, InstallStep>() }
 
@@ -264,7 +266,7 @@ class ExtensionManagerScreen : Screen() {
                                         router.pushController(eu.kanade.tachiyomi.ui.extension.details.ExtensionDetailsController(extension.pkgName).withFadeTransaction())
                                     }
                                 },
-                                onTrust = { pendingTrust = extension as? Extension.Untrusted },
+                                onTrust = { pendingTrust = extension as? Extension.Untrusted; trustFailure = null },
                                 onUninstall = { pendingUninstall = extension },
                             )
                         }
@@ -278,14 +280,26 @@ class ExtensionManagerScreen : Screen() {
                 onDismissRequest = { pendingTrust = null },
                 icon = { Icon(Icons.Outlined.VerifiedUser, contentDescription = null) },
                 title = { Text("Trust extension?") },
-                text = { Text("Trusting ${extension.name} allows its sources and code to run. Only trust extensions from repositories you recognize.") },
+                text = { Text(trustFailure ?: "Trusting ${extension.name} allows its sources and code to run. Only trust extensions from repositories you recognize.") },
                 confirmButton = {
-                    TextButton(onClick = {
-                        scope.launch {
-                            manager.trust(extension.pkgName, extension.versionCode, extension.signatureHash)
-                            pendingTrust = null
-                        }
-                    }) { Text("Trust") }
+                    TextButton(
+                        enabled = !trusting,
+                        onClick = {
+                            scope.launch {
+                                trusting = true
+                                val loaded = runCatching {
+                                    manager.trust(extension.pkgName, extension.versionCode, extension.signatureHash)
+                                }.getOrDefault(false)
+                                trusting = false
+                                if (loaded) {
+                                    pendingTrust = null
+                                    trustFailure = null
+                                } else {
+                                    trustFailure = "Ryko saved the trust decision, but couldn't load this extension's sources. It remains listed so the failure isn't hidden. Check the extension's API compatibility and app logs."
+                                }
+                            }
+                        },
+                    ) { Text(if (trusting) "Loading…" else "Trust") }
                 },
                 dismissButton = { TextButton(onClick = { pendingTrust = null }) { Text("Cancel") } },
             )
