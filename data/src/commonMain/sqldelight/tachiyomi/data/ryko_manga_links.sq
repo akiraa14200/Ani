@@ -1,0 +1,66 @@
+CREATE TABLE ryko_manga_links(
+    _id INTEGER NOT NULL PRIMARY KEY,
+    anilist_media_id INTEGER NOT NULL UNIQUE,
+    manga_id INTEGER NOT NULL UNIQUE,
+    source_id INTEGER NOT NULL,
+    source_url TEXT NOT NULL,
+    source_title TEXT NOT NULL,
+    source_name TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    FOREIGN KEY(manga_id) REFERENCES mangas (_id) ON DELETE CASCADE
+);
+
+CREATE INDEX ryko_manga_links_source_index ON ryko_manga_links(source_id);
+
+selectByAniListMediaId:
+SELECT *
+FROM ryko_manga_links
+WHERE anilist_media_id = :anilistMediaId;
+
+selectByMangaId:
+SELECT *
+FROM ryko_manga_links
+WHERE manga_id = :mangaId;
+
+selectAll:
+SELECT *
+FROM ryko_manga_links
+ORDER BY updated_at DESC;
+
+insert:
+INSERT INTO ryko_manga_links(
+    anilist_media_id,
+    manga_id,
+    source_id,
+    source_url,
+    source_title,
+    source_name,
+    created_at,
+    updated_at
+)
+VALUES(
+    :anilistMediaId,
+    :mangaId,
+    :sourceId,
+    :sourceUrl,
+    :sourceTitle,
+    :sourceName,
+    :createdAt,
+    :updatedAt
+)
+ON CONFLICT(anilist_media_id) DO UPDATE SET
+    manga_id = excluded.manga_id,
+    source_id = excluded.source_id,
+    source_url = excluded.source_url,
+    source_title = excluded.source_title,
+    source_name = excluded.source_name,
+    updated_at = excluded.updated_at;
+
+deleteByAniListMediaId:
+DELETE FROM ryko_manga_links
+WHERE anilist_media_id = :anilistMediaId;
+
+deleteByMangaId:
+DELETE FROM ryko_manga_links
+WHERE manga_id = :mangaId;
