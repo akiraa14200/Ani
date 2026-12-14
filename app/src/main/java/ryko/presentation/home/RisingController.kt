@@ -1,6 +1,9 @@
 package ryko.presentation.home
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -300,24 +303,93 @@ private fun RisingListItem(rank: Int, entry: RisingCatalogueItem, onClick: () ->
 }
 
 @Composable
-internal fun RisingHomeSection(media: List<CatalogueManga>, onOpenRising: () -> Unit, onMediaClick: (CatalogueManga) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("NOW RISING", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                Text("POPULAR RISING TOP 30", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+internal fun RisingHomeSection(
+    media: List<CatalogueManga>,
+    onOpenRising: () -> Unit,
+    onMediaClick: (CatalogueManga) -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 8.dp, bottom = 0.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "지금! 인기 급상승 TOP 30",
+                modifier = Modifier.weight(1f),
+                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            IconButton(onClick = onOpenRising) {
+                Text(
+                    text = "›",
+                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.headlineMedium,
+                )
             }
-            IconButton(onClick = onOpenRising) { Text("›", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onSurface) }
         }
-        val width = 104.dp
-        val height = 140.dp
-        androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(start = 10.dp, end = 18.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+
+        androidx.compose.foundation.lazy.LazyRow(
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             itemsIndexed(media.take(30), key = { _, item -> item.id }) { index, item ->
-                Box(Modifier.width(width + 12.dp).height(height + 16.dp)) {
-                    Card(onClick = { onMediaClick(item) }, modifier = Modifier.align(Alignment.TopStart).padding(start = 8.dp).size(width, height), shape = RoundedCornerShape(12.dp)) {
-                        AsyncImage(item.coverImage.large, item.title.userPreferred, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                val rank = index + 1
+                Box(
+                    modifier = Modifier
+                        .width(132.dp)
+                        .height(188.dp)
+                        .clickable { onMediaClick(item) },
+                ) {
+                    AsyncImage(
+                        model = item.coverImage.large,
+                        contentDescription = item.title.userPreferred,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(RoundedCornerShape(10.dp)),
+                    )
+                    val fontSize = if (rank < 10) 52.sp else 42.sp
+                    val outlineWidth = if (rank < 10) 11f else 9f
+                    val rankText = rank.toString()
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .offset(x = (-4).dp, y = 10.dp),
+                    ) {
+                        Text(
+                            text = rankText,
+                            style = androidx.compose.ui.text.TextStyle(
+                                fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
+                                fontSize = fontSize,
+                                lineHeight = fontSize,
+                                fontWeight = FontWeight.Black,
+                                color = Color.Black,
+                                drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(
+                                    width = outlineWidth,
+                                    join = androidx.compose.ui.graphics.StrokeJoin.Round,
+                                    miter = 10f,
+                                ),
+                            ),
+                        )
+                        Text(
+                            text = rankText,
+                            style = androidx.compose.ui.text.TextStyle(
+                                fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
+                                fontSize = fontSize,
+                                lineHeight = fontSize,
+                                fontWeight = FontWeight.Black,
+                                color = Color.White,
+                            ),
+                        )
                     }
-                    Text((index + 1).toString(), Modifier.align(Alignment.BottomStart), style = MaterialTheme.typography.displayLarge, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Black)
                 }
             }
         }
