@@ -156,6 +156,10 @@ class HomeController : BaseComposeController() {
         embeddedChapterController?.refreshEmbeddedChapterList()
     }
 
+    private fun showEmbeddedChapterSortFilter() {
+        embeddedChapterController?.showEmbeddedChapterSortFilter()
+    }
+
     private val catalogueApi by lazy {
         AnilistCatalogueApi(Injekt.get<NetworkHelper>().client, Injekt.get<Json>())
     }
@@ -193,6 +197,7 @@ class HomeController : BaseComposeController() {
                 selectedChapterManga = selectedChapterManga,
                 onChapterHostReady = ::attachChapterList,
                 chapterListRefresh = ::refreshEmbeddedChapterList,
+                chapterListSortFilter = ::showEmbeddedChapterSortFilter,
             )
             if ((showReadPicker || showFindChaptersPicker) && selectedMediaType == "MANGA") {
                 ExtensionReadPicker(
@@ -923,8 +928,9 @@ private fun CatalogueDetail(
     selectedChapterManga: Manga?,
     onChapterHostReady: (FrameLayout, Manga, (EmbeddedChapterListState) -> Unit) -> Unit,
     chapterListRefresh: () -> Unit,
+    chapterListSortFilter: () -> Unit,
 ) {
-    var chapterListState by remember(media.id) { mutableStateOf(EmbeddedChapterListState()) }
+    var chapterListState by remember(media.id, selectedChapterManga?.id) { mutableStateOf(EmbeddedChapterListState()) }
     var synopsisExpanded by rememberSaveable(media.id) { mutableStateOf(false) }
     var selectedTab by rememberSaveable(media.id) { mutableStateOf(CatalogueDetailTab.Overview) }
     var cast by remember(media.id) { mutableStateOf<List<CatalogueCharacterEdge>>(emptyList()) }
@@ -1309,6 +1315,11 @@ private fun CatalogueDetail(
                                                 style = MaterialTheme.typography.labelMedium,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
+                                        }
+                                        TextButton(
+                                            onClick = { /* handled by the embedded chapter controller */ chapterListSortFilter() },
+                                        ) {
+                                            Text("Sort & filter")
                                         }
                                         IconButton(onClick = chapterListRefresh, enabled = !chapterListState.isLoading) {
                                             Icon(Icons.Default.Refresh, contentDescription = "Refresh chapters")
