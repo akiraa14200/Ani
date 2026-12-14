@@ -1267,189 +1267,86 @@ private fun CatalogueDetail(
             }
             CatalogueDetailTab.Chapters -> {
                 item(key = "detail-chapters-${media.id}") {
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .fillParentMaxHeight()
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Text(
-                            if (isManga) "Chapters" else "Episodes",
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        if (isManga) {
-                            val chapterManga = selectedChapterManga
-                            if (chapterManga == null) {
-                                Surface(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(24.dp),
-                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                    tonalElevation = 1.dp,
+                    val chapterManga = selectedChapterManga
+                    if (!isManga) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                            shape = RoundedCornerShape(18.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                        ) {
+                            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("Episode information", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                Text("Total episodes: ${media.episodes?.toString() ?: "Not announced"}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                OutlinedButton(onClick = { uriHandler.openUri(aniListUrl) }) { Text("View on AniList") }
+                            }
+                        }
+                    } else if (chapterManga == null) {
+                        Column(
+                            Modifier.fillParentMaxHeight().fillMaxWidth().padding(20.dp),
+                            verticalArrangement = Arrangement.Center,
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text("Find your chapters", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                            Spacer(Modifier.height(8.dp))
+                            Text("Choose a manga extension entry to continue.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Spacer(Modifier.height(16.dp))
+                            FilledTonalButton(onClick = onFindChapters) { Text("Find chapters") }
+                        }
+                    } else if (!chaptersRequested) {
+                        Column(
+                            Modifier.fillParentMaxHeight().fillMaxWidth().padding(20.dp),
+                            verticalArrangement = Arrangement.Center,
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(chapterManga.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                Injekt.get<SourceManager>().getOrStub(chapterManga.source).name,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(Modifier.height(16.dp))
+                            FilledTonalButton(onClick = { chaptersRequested = true }) { Text("Load chapters") }
+                            TextButton(onClick = onFindChapters) { Text("Change extension entry") }
+                        }
+                    } else {
+                        Box(
+                            Modifier
+                                .fillParentMaxHeight()
+                                .fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.background),
+                        ) {
+                            AndroidView(
+                                modifier = Modifier.fillMaxSize(),
+                                factory = { context ->
+                                    FrameLayout(context).apply {
+                                        id = android.view.View.generateViewId()
+                                        clipChildren = false
+                                        clipToPadding = false
+                                        setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                                    }
+                                },
+                                update = { container ->
+                                    onChapterHostReady(container, chapterManga) { state ->
+                                        chapterListState = state
+                                    }
+                                },
+                            )
+                            if (chapterListState.isLoading && chapterListState.totalCount == 0) {
+                                Column(
+                                    Modifier.align(Alignment.TopCenter).padding(20.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
                                 ) {
-                                    Row(
-                                        Modifier.fillMaxWidth().padding(16.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                    ) {
-                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            Text("Find your chapters", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                            Text("Choose a manga extension entry to continue.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        }
-                                        FilledTonalButton(onClick = onFindChapters) { Text("Find") }
-                                    }
-                                }
-                            } else {
-                                val chapterSourceName = remember(chapterManga.source) {
-                                    Injekt.get<SourceManager>().getOrStub(chapterManga.source).name
-                                }
-                                Surface(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(24.dp),
-                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                    tonalElevation = 1.dp,
-                                ) {
-                                    Column(
-                                        Modifier.fillMaxWidth().padding(16.dp),
-                                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                                    ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                                Text(chapterManga.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                                Text(chapterSourceName, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                            }
-                                            if (!chaptersRequested) {
-                                                FilledTonalButton(
-                                                    onClick = { chaptersRequested = true },
-                                                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
-                                                ) {
-                                                    Text("Load")
-                                                }
-                                            } else {
-                                                TextButton(onClick = onFindChapters) { Text("Change") }
-                                            }
-                                        }
-                                        if (chaptersRequested && chapterListState.isLoading && chapterListState.totalCount == 0) {
-                                    repeat(5) { index ->
-                                        Surface(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            shape = RoundedCornerShape(18.dp),
-                                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                            tonalElevation = 1.dp,
-                                        ) {
-                                            Column(
-                                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp),
-                                                verticalArrangement = Arrangement.spacedBy(9.dp),
-                                            ) {
-                                                Box(
-                                                    Modifier
-                                                        .fillMaxWidth(if (index % 2 == 0) 0.72f else 0.56f)
-                                                        .height(16.dp)
-                                                        .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(8.dp)),
-                                                )
-                                                Box(
-                                                    Modifier
-                                                        .fillMaxWidth(0.28f)
-                                                        .height(11.dp)
-                                                        .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(7.dp)),
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                                if (chaptersRequested) {
-                                            Row(
-                                                Modifier.fillMaxWidth(),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                            ) {
-                                                Text(
-                                                    when {
-                                                        chapterListState.isLoading && chapterListState.totalCount == 0 -> "Loading chapters…"
-                                                        chapterListState.totalCount == 0 -> "No chapters loaded"
-                                                        chapterListState.visibleCount != chapterListState.totalCount -> "${chapterListState.totalCount} total • ${chapterListState.visibleCount} shown"
-                                                        else -> "${chapterListState.totalCount} chapters"
-                                                    },
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                )
-                                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                                    TextButton(onClick = chapterListSortFilter) { Text("Sort & filter") }
-                                                    IconButton(onClick = chapterListRefresh, enabled = !chapterListState.isLoading) {
-                                                        Icon(Icons.Default.Refresh, contentDescription = "Refresh chapters")
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                                if (chaptersRequested) {
-                                    if (chapterListState.isLoading && chapterListState.totalCount == 0) {
-                                        Row(
-                                            Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                                            horizontalArrangement = Arrangement.Center,
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                                            Spacer(Modifier.width(10.dp))
-                                            Text("Fetching chapters from $chapterSourceName…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        }
-                                    }
-                                    chapterListState.error?.let { message ->
-                                        Surface(
-                                            color = MaterialTheme.colorScheme.errorContainer,
-                                            shape = RoundedCornerShape(16.dp),
-                                            modifier = Modifier.fillMaxWidth(),
-                                        ) {
-                                            Text(message, modifier = Modifier.padding(14.dp), color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodySmall)
-                                        }
-                                        TextButton(onClick = chapterListRefresh) { Text("Try again") }
-                                    }
-                                    if (!chapterListState.isLoading && chapterListState.totalCount == 0 && chapterListState.error == null) {
-                                        Text("No chapters returned yet. Try refreshing or choose another entry.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-                                    }
-                                    if (chapterListState.totalCount > 0 && chapterListState.visibleCount == 0) {
-                                        Text("No chapters match the current filters.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                                    }
-                                    // Mount the real extension-backed RecyclerView only after Load is tapped.
-                                    // It owns the chapter scrolling; nested-scroll interop lets it cooperate
-                                    // with the surrounding Compose detail page without clipping the list.
-                                    if (chaptersRequested) {
-                                        AndroidView(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .weight(1f)
-                                                .nestedScroll(rememberNestedScrollInteropConnection()),
-                                            factory = { context ->
-                                                FrameLayout(context).apply {
-                                                    id = android.view.View.generateViewId()
-                                                    clipChildren = false
-                                                    clipToPadding = false
-                                                }
-                                            },
-                                            update = { container ->
-                                                onChapterHostReady(container, chapterManga) { state ->
-                                                    chapterListState = state
-                                                }
-                                            },
-                                        )
-                                    }
-                                    TextButton(onClick = onFindChapters) {
-                                        Text("Choose another extension entry")
-                                    }
+                                    CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                                    Spacer(Modifier.height(10.dp))
+                                    Text("Loading chapters…", color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
-                        } else {
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(24.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                            ) {
-                                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text("Episode information", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                    Text("Total episodes: ${media.episodes?.toString() ?: "Not announced"}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    OutlinedButton(onClick = { uriHandler.openUri(aniListUrl) }) { Text("View on AniList") }
+                            chapterListState.error?.let { message ->
+                                Surface(
+                                    modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(12.dp),
+                                    color = MaterialTheme.colorScheme.errorContainer,
+                                    shape = RoundedCornerShape(12.dp),
+                                ) {
+                                    Text(message, Modifier.padding(14.dp), color = MaterialTheme.colorScheme.onErrorContainer)
                                 }
                             }
                         }
