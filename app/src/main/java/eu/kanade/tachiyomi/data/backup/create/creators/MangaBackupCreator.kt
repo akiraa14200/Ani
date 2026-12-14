@@ -47,7 +47,7 @@ class MangaBackupCreator(
         // Preserve the AniList-to-Yokai relationship with the manga entry.
         manga.id?.let { mangaId ->
             mangaObject.rykoLink = handler.awaitOneOrNull {
-                rykoMangaLinksQueries.selectByMangaId(mangaId, BackupRykoLink::mapper)
+                ryko_manga_linksQueries.selectByMangaId(mangaId, BackupRykoLink::mapper)
             }
         }
 
