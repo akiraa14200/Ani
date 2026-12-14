@@ -285,14 +285,18 @@ class MangaHeaderHolder(
     fun bindChapters() {
         val presenter = adapter.delegate.mangaPresenter()
         val count = presenter.chapters.size
+        chapterBinding?.apply {
+            mangaTitle.text = presenter.manga.title
+            mangaSource.text = presenter.source.name
+            chaptersTitle.text = itemView.context.getString(MR.plurals.chapters_plural, count, count)
+            filtersText.text = presenter.currentFilters()
+            changeSource.setOnClickListener { adapter.controller.requestEmbeddedSourceChange() }
+            refreshButton.setOnClickListener { adapter.controller.refreshEmbeddedChapterList() }
+        }
         if (binding != null) {
             binding.chaptersTitle.text =
                 itemView.context.getString(MR.plurals.chapters_plural, count, count)
             binding.filtersText.text = presenter.currentFilters()
-        } else if (chapterBinding != null) {
-            chapterBinding.chaptersTitle.text =
-                itemView.context.getString(MR.plurals.chapters_plural, count, count)
-            chapterBinding.filtersText.text = presenter.currentFilters()
         }
     }
 
