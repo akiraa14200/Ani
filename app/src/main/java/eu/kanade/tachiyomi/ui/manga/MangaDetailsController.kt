@@ -522,9 +522,9 @@ class MangaDetailsController :
         adapter = MangaDetailsAdapter(this)
 
         binding.recycler.adapter = adapter
-        // In the embedded catalogue tab, let the native RecyclerView own vertical chapter scrolling.
-        // This prevents the outer Compose LazyColumn from competing for the same drag/fling stream.
-        if (embeddedChapterList) binding.recycler.isNestedScrollingEnabled = false
+        // The chapter list now occupies a dedicated screen region rather than
+        // being nested inside the Compose detail LazyColumn. Keep native scrolling enabled.
+        if (embeddedChapterList) binding.recycler.isNestedScrollingEnabled = true
         adapter?.isSwipeEnabled = true
         binding.recycler.layoutManager = LinearLayoutManagerAccurateOffset(view.context)
         binding.recycler.addItemDecoration(ChapterGroupDecoration(view.context, adapter!!))
