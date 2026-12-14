@@ -143,6 +143,7 @@ class HomeController : BaseComposeController() {
             controller.onChapterListStateChanged = { total, visible, loading, error ->
                 onStateChanged(EmbeddedChapterListState(total, visible, loading, error))
             }
+            controller.onChangeSourceRequested = onFindChapters
             childRouter.setRoot(RouterTransaction.with(controller))
             embeddedChapterController = controller
             embeddedChapterMangaId = manga.id
@@ -150,6 +151,7 @@ class HomeController : BaseComposeController() {
             embeddedChapterController?.onChapterListStateChanged = { total, visible, loading, error ->
                 onStateChanged(EmbeddedChapterListState(total, visible, loading, error))
             }
+            embeddedChapterController?.onChangeSourceRequested = onFindChapters
         }
     }
 
