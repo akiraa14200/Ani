@@ -84,6 +84,11 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
 import android.widget.FrameLayout
+import android.content.Intent
+import android.net.Uri
+import android.view.Menu
+import android.view.MenuInflater
+import android.view.MenuItem
 import coil3.compose.AsyncImage
 import eu.kanade.tachiyomi.data.track.anilist.AnilistCatalogueApi
 import eu.kanade.tachiyomi.data.track.anilist.CatalogueManga
@@ -92,6 +97,7 @@ import eu.kanade.tachiyomi.data.track.anilist.AiringEpisode
 import eu.kanade.tachiyomi.domain.manga.models.Manga
 import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.source.SourceManager
+import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.ui.base.controller.BaseComposeController
 import eu.kanade.tachiyomi.ui.manga.MangaDetailsController
@@ -129,6 +135,7 @@ class HomeController : BaseComposeController() {
 
     private var embeddedChapterMangaId: Long? = null
     private var embeddedChapterController: MangaDetailsController? = null
+    private var activeProviderUrl: String? = null
 
     private fun attachChapterList(
         container: FrameLayout,
@@ -217,6 +224,27 @@ class HomeController : BaseComposeController() {
         GoogleSheetCarouselRepository(Injekt.get<NetworkHelper>().client, catalogueApi)
     }
 
+    override fun onCreateOptionsMenu(menu: Menu, inflater: MenuInflater) {
+        super.onCreateOptionsMenu(menu, inflater)
+        if (activeProviderUrl != null) {
+            menu.add(Menu.NONE, R.id.action_open_provider, Menu.NONE, "Open provider").apply {
+                setIcon(R.drawable.ic_language_24dp)
+                setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
+            }
+        }
+    }
+
+    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        if (item.itemId == R.id.action_open_provider) {
+            val url = activeProviderUrl ?: return true
+            runCatching {
+                activity?.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            }
+            return true
+        }
+        return super.onOptionsItemSelected(item)
+    }
+
     @Composable
     override fun ScreenContent() {
         var mode by rememberSaveable { mutableStateOf(HomeMode.Anime) }
@@ -236,6 +264,14 @@ class HomeController : BaseComposeController() {
             selectedChapterManga = selected?.let { media ->
                 runCatching { findLinkedManga(media.id) }.getOrNull()
             }
+        }
+        LaunchedEffect(selectedChapterManga?.id) {
+            activeProviderUrl = selectedChapterManga?.let { manga ->
+                runCatching {
+                    (linkedSourceManager.get(manga.source) as? HttpSource)?.getMangaUrl(manga)
+                }.getOrNull()?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+            }
+            activity?.invalidateOptionsMenu()
         }
         if (selected != null) {
             CatalogueDetail(
