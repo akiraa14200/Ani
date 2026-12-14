@@ -16,13 +16,11 @@ import eu.kanade.tachiyomi.extension.util.ExtensionInstaller
 import eu.kanade.tachiyomi.extension.util.ExtensionLoader
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.ui.extension.ExtensionIntallInfo
-import eu.kanade.tachiyomi.util.system.launchNow
 import eu.kanade.tachiyomi.util.system.withIOContext
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -344,9 +342,11 @@ class ExtensionManager(
     suspend fun refreshTrust() {
         val nowTrustedExtensions = untrustedExtensionsFlow.value
             .filter { trustExtension.isTrustedByRepo(listOf(it.signatureHash)) }
-        _untrustedExtensionsFlow.value -= nowTrustedExtensions
+        if (nowTrustedExtensions.isEmpty()) return
 
-        registerNewTrusted(nowTrustedExtensions)
+        val failedExtensions = registerNewTrusted(nowTrustedExtensions)
+        _untrustedExtensionsFlow.value =
+            (_untrustedExtensionsFlow.value - nowTrustedExtensions.toSet()) + failedExtensions
     }
 
     /**
@@ -357,27 +357,47 @@ class ExtensionManager(
      * @param versionCode the version code of the extension
      * @param signatureHash the signature hash of the extension
      */
-    suspend fun trust(pkgName: String, versionCode: Long, signatureHash: String) {
-        val untrustedPkgName = untrustedExtensionsFlow.value.map { it.pkgName }.toSet()
-        if (pkgName !in untrustedPkgName) return
+    suspend fun trust(pkgName: String, versionCode: Long, signatureHash: String): Boolean {
+        val nowTrustedExtensions = untrustedExtensionsFlow.value.filter {
+            it.pkgName == pkgName &&
+                it.versionCode == versionCode &&
+                it.signatureHash == signatureHash
+        }
+        if (nowTrustedExtensions.isEmpty()) return false
 
         trustExtension.trust(pkgName, versionCode, signatureHash)
 
-        val nowTrustedExtensions = untrustedExtensionsFlow.value
-            .filter { it.pkgName == pkgName && it.versionCode == versionCode }
-        _untrustedExtensionsFlow.value -= nowTrustedExtensions
-
-        registerNewTrusted(nowTrustedExtensions)
+        val failedExtensions = registerNewTrusted(nowTrustedExtensions)
+        _untrustedExtensionsFlow.value =
+            (_untrustedExtensionsFlow.value - nowTrustedExtensions.toSet()) + failedExtensions
+        return failedExtensions.isEmpty()
     }
 
-    private suspend fun registerNewTrusted(nowTrustedExtensions: List<Extension.Untrusted>) {
-        launchNow {
-            nowTrustedExtensions
-                .map { extension ->
-                    async { ExtensionLoader.loadExtensionFromPkgName(context, extension.pkgName) }.await()
+    /**
+     * Loads newly trusted extensions before removing them from the untrusted list.
+     * A failed load remains visible so the user can retry or inspect the extension.
+     */
+    private suspend fun registerNewTrusted(
+        nowTrustedExtensions: List<Extension.Untrusted>,
+    ): List<Extension.Untrusted> = withIOContext {
+        buildList {
+            nowTrustedExtensions.forEach { extension ->
+                val result = try {
+                    ExtensionLoader.loadExtensionFromPkgName(context, extension.pkgName)
+                } catch (error: Throwable) {
+                    Logger.e(error) { "Failed to load trusted extension ${extension.pkgName}" }
+                    LoadResult.Error
                 }
-                .filterIsInstance<LoadResult.Success>()
-                .forEach { registerNewExtension(it.extension) }
+
+                when (result) {
+                    is LoadResult.Success -> registerNewExtension(result.extension)
+                    is LoadResult.Untrusted -> add(result.extension)
+                    LoadResult.Error -> {
+                        Logger.e { "Trusted extension could not be loaded: ${extension.pkgName}" }
+                        add(extension)
+                    }
+                }
+            }
         }
     }
 
