@@ -84,11 +84,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.ViewCompat
 import android.widget.FrameLayout
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.view.Menu
 import android.view.MenuInflater
 import android.view.MenuItem
+import android.view.MotionEvent
 import coil3.compose.AsyncImage
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.track.anilist.AnilistCatalogueApi
@@ -124,6 +126,27 @@ import ryko.presentation.components.RykoOutlinedCard
 import ryko.presentation.components.RykoSectionDivider
 
 private enum class HomeMode { Anime, Manga }
+
+/**
+ * Keeps vertical gestures that begin inside the embedded chapter viewport with its
+ * RecyclerView. The Compose LazyColumn can still scroll normally when a gesture starts
+ * outside this host (for example, on the title header or tabs).
+ */
+private class EmbeddedChapterHostLayout(context: Context) : FrameLayout(context) {
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        val action = event.actionMasked
+        if (action == MotionEvent.ACTION_DOWN) {
+            parent?.requestDisallowInterceptTouchEvent(true)
+        }
+
+        val handled = super.dispatchTouchEvent(event)
+
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            parent?.requestDisallowInterceptTouchEvent(false)
+        }
+        return handled
+    }
+}
 
 private data class EmbeddedChapterListState(
     val totalCount: Int = 0,
@@ -1442,14 +1465,11 @@ private fun CatalogueDetail(
                             AndroidView(
                                 modifier = Modifier.fillMaxSize(),
                                 factory = { context ->
-                                    FrameLayout(context).apply {
+                                    EmbeddedChapterHostLayout(context).apply {
                                         id = android.view.View.generateViewId()
                                         clipChildren = false
                                         clipToPadding = false
                                         setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                                        // Official Compose-parent / AndroidView-child interop:
-                                        // enable nested scrolling on the root returned by AndroidView.
-                                        ViewCompat.setNestedScrollingEnabled(this, true)
                                     }
                                 },
                                 update = { container ->
