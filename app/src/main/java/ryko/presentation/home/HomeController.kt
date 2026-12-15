@@ -82,10 +82,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.geometry.Offset
 import androidx.core.view.ViewCompat
 import android.widget.FrameLayout
 import android.content.Intent
@@ -1069,18 +1065,7 @@ private fun CatalogueDetail(
 ) {
     var chapterListState by remember(media.id, selectedChapterManga?.id) { mutableStateOf(EmbeddedChapterListState()) }
     val detailListState = rememberLazyListState()
-    // Give the outer detail page first use of upward scroll deltas. This lets the
-    // hero move away and the tabs reach their pinned position before the native
-    // RecyclerView starts consuming chapter-list scroll.
-    val chapterScrollHandoff = remember(detailListState) {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (available.y <= 0f || !detailListState.canScrollForward) return Offset.Zero
-                val consumedY = detailListState.dispatchRawDelta(available.y)
-                return Offset(x = 0f, y = consumedY)
-            }
-        }
-    }
+    val detailListState = rememberLazyListState()
     var synopsisExpanded by rememberSaveable(media.id) { mutableStateOf(false) }
     var selectedTab by rememberSaveable(media.id) { mutableStateOf(CatalogueDetailTab.Overview) }
     var cast by remember(media.id) { mutableStateOf<List<CatalogueCharacterEdge>>(emptyList()) }
@@ -1115,8 +1100,7 @@ private fun CatalogueDetail(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .navigationBarsPadding()
-            .nestedScroll(chapterScrollHandoff),
+            .navigationBarsPadding(),
         contentPadding = PaddingValues(bottom = 40.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
