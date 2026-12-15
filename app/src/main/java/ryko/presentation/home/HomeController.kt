@@ -336,7 +336,8 @@ class HomeController : BaseComposeController() {
                     }
                 },
                 onFindChapters = {
-                    if (selectedChapterManga == null) showFindChaptersPicker = true
+                    // Also used by the embedded chapter header's Change Source action.
+                    showFindChaptersPicker = true
                 },
                 selectedChapterManga = selectedChapterManga,
                 onChapterHostReady = ::attachChapterList,
