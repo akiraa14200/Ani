@@ -1065,7 +1065,6 @@ private fun CatalogueDetail(
 ) {
     var chapterListState by remember(media.id, selectedChapterManga?.id) { mutableStateOf(EmbeddedChapterListState()) }
     val detailListState = rememberLazyListState()
-    val detailListState = rememberLazyListState()
     var synopsisExpanded by rememberSaveable(media.id) { mutableStateOf(false) }
     var selectedTab by rememberSaveable(media.id) { mutableStateOf(CatalogueDetailTab.Overview) }
     var cast by remember(media.id) { mutableStateOf<List<CatalogueCharacterEdge>>(emptyList()) }
