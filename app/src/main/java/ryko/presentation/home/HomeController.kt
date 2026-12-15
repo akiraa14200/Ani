@@ -81,6 +81,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.ViewCompat
+import android.widget.FrameLayout
 import android.content.Intent
 import android.net.Uri
 import android.view.Menu
@@ -99,6 +102,7 @@ import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.ui.base.controller.BaseComposeController
 import eu.kanade.tachiyomi.ui.manga.MangaDetailsController
+import com.bluelinelabs.conductor.RouterTransaction
 import eu.kanade.tachiyomi.ui.source.BrowseController
 import eu.kanade.tachiyomi.util.view.withFadeTransaction
 import ryko.data.DatabaseHandler
@@ -121,9 +125,62 @@ import ryko.presentation.components.RykoSectionDivider
 
 private enum class HomeMode { Anime, Manga }
 
+private data class EmbeddedChapterListState(
+    val totalCount: Int = 0,
+    val visibleCount: Int = 0,
+    val isLoading: Boolean = true,
+    val error: String? = null,
+)
+
 class HomeController : BaseComposeController() {
 
+    private var embeddedChapterMangaId: Long? = null
+    private var embeddedChapterController: MangaDetailsController? = null
+    // A Compose AndroidView can recreate its FrameLayout while the manga selection stays the same.
+    // Track the actual host so a new Conductor child router never remains empty.
+    private var embeddedChapterContainer: FrameLayout? = null
     private var activeProviderUrl: String? = null
+
+    private fun attachChapterList(
+        container: FrameLayout,
+        manga: Manga,
+        onChangeSource: () -> Unit,
+        onStateChanged: (EmbeddedChapterListState) -> Unit,
+    ) {
+        val childRouter = getChildRouter(container, "catalogue-detail-chapters")
+        val hostChanged = embeddedChapterContainer !== container
+        val needsController = hostChanged ||
+            embeddedChapterMangaId != manga.id ||
+            embeddedChapterController == null
+
+        if (needsController) {
+            // Do not rely on the manga ID alone: the previous AndroidView host may have
+            // been disposed, leaving its child router/controller attached to an old view.
+            val controller = MangaDetailsController(
+                manga,
+                fromCatalogue = true,
+                chapterListOnly = true,
+                embeddedChapterList = true,
+            )
+            controller.onChapterListStateChanged = { total, visible, loading, error ->
+                onStateChanged(EmbeddedChapterListState(total, visible, loading, error))
+            }
+            controller.onChangeSourceRequested = onChangeSource
+            controller.onOpenProviderRequested = ::openActiveProvider
+            controller.isProviderUrlAvailable = { activeProviderUrl != null }
+            childRouter.setRoot(RouterTransaction.with(controller))
+            embeddedChapterController = controller
+            embeddedChapterMangaId = manga.id
+            embeddedChapterContainer = container
+        } else {
+            embeddedChapterController?.onChapterListStateChanged = { total, visible, loading, error ->
+                onStateChanged(EmbeddedChapterListState(total, visible, loading, error))
+            }
+            embeddedChapterController?.onChangeSourceRequested = onChangeSource
+            embeddedChapterController?.onOpenProviderRequested = ::openActiveProvider
+            embeddedChapterController?.isProviderUrlAvailable = { activeProviderUrl != null }
+        }
+    }
 
     private fun openChapterScreen(manga: Manga) {
         activeProviderUrl = runCatching {
@@ -146,6 +203,14 @@ class HomeController : BaseComposeController() {
         runCatching {
             activity?.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         }
+    }
+
+    private fun refreshEmbeddedChapterList() {
+        embeddedChapterController?.refreshEmbeddedChapterList()
+    }
+
+    private fun showEmbeddedChapterSortFilter() {
+        embeddedChapterController?.showEmbeddedChapterSortFilter()
     }
 
     private val mangaLinksHandler by lazy { Injekt.get<DatabaseHandler>() }
@@ -248,6 +313,7 @@ class HomeController : BaseComposeController() {
                 }.getOrNull()
             }
             activity?.invalidateOptionsMenu()
+            embeddedChapterController?.refreshEmbeddedProviderAction()
         }
         if (selected != null) {
             CatalogueDetail(
@@ -257,6 +323,9 @@ class HomeController : BaseComposeController() {
                 onBack = {
                     selectedMedia = null
                     selectedChapterManga = null
+                    embeddedChapterMangaId = null
+                    embeddedChapterController = null
+                    embeddedChapterContainer = null
                 },
                 onRead = {
                     val linked = selectedChapterManga
@@ -270,6 +339,9 @@ class HomeController : BaseComposeController() {
                     if (selectedChapterManga == null) showFindChaptersPicker = true
                 },
                 selectedChapterManga = selectedChapterManga,
+                onChapterHostReady = ::attachChapterList,
+                chapterListRefresh = ::refreshEmbeddedChapterList,
+                chapterListSortFilter = ::showEmbeddedChapterSortFilter,
             )
             if ((showReadPicker || showFindChaptersPicker) && selectedMediaType == "MANGA") {
                 ExtensionReadPicker(
@@ -282,9 +354,14 @@ class HomeController : BaseComposeController() {
                     onMangaSelected = { sourceManga ->
                         screenScope.launch { runCatching { saveLinkedManga(selected.id, sourceManga) } }
                         selectedChapterManga = sourceManga
+                        val isFindChaptersAction = showFindChaptersPicker
                         showReadPicker = false
                         showFindChaptersPicker = false
-                        openChapterScreen(sourceManga)
+                        if (isFindChaptersAction) {
+                            selectedChapterManga = sourceManga
+                        } else {
+                            openChapterScreen(sourceManga)
+                        }
                     },
                 )
             }
@@ -991,7 +1068,11 @@ private fun CatalogueDetail(
     onRead: () -> Unit,
     onFindChapters: () -> Unit,
     selectedChapterManga: Manga?,
+    onChapterHostReady: (FrameLayout, Manga, () -> Unit, (EmbeddedChapterListState) -> Unit) -> Unit,
+    chapterListRefresh: () -> Unit,
+    chapterListSortFilter: () -> Unit,
 ) {
+    var chapterListState by remember(media.id, selectedChapterManga?.id) { mutableStateOf(EmbeddedChapterListState()) }
     val detailListState = rememberLazyListState()
     var synopsisExpanded by rememberSaveable(media.id) { mutableStateOf(false) }
     var selectedTab by rememberSaveable(media.id) { mutableStateOf(CatalogueDetailTab.Overview) }
@@ -1325,6 +1406,7 @@ private fun CatalogueDetail(
             }
             CatalogueDetailTab.Chapters -> {
                 item(key = "detail-chapters-${media.id}") {
+                    val chapterManga = selectedChapterManga
                     if (!isManga) {
                         Surface(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
@@ -1337,22 +1419,62 @@ private fun CatalogueDetail(
                                 OutlinedButton(onClick = { uriHandler.openUri(aniListUrl) }) { Text("View on AniList") }
                             }
                         }
-                    } else {
+                    } else if (chapterManga == null) {
                         Column(
                             Modifier.fillParentMaxHeight().fillMaxWidth().padding(20.dp),
                             verticalArrangement = Arrangement.Center,
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Text(if (selectedChapterManga == null) "Find your chapters" else "Chapter list", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                            Text("Find your chapters", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                             Spacer(Modifier.height(8.dp))
-                            Text(
-                                if (selectedChapterManga == null) "Choose an installed manga source. Chapters will open in a separate screen."
-                                else "Browse, refresh, filter, download, and read chapters in the dedicated screen.",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            Text("Choose a manga extension entry to continue.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Spacer(Modifier.height(16.dp))
-                            FilledTonalButton(onClick = if (selectedChapterManga == null) onFindChapters else onRead) {
-                                Text(if (selectedChapterManga == null) "Find chapters" else "Open chapter list")
+                            FilledTonalButton(onClick = onFindChapters) { Text("Find chapters") }
+                        }
+                    } else {
+                        Box(
+                            Modifier
+                                .fillParentMaxHeight()
+                                .fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.background),
+                        ) {
+                            AndroidView(
+                                modifier = Modifier.fillMaxSize(),
+                                factory = { context ->
+                                    FrameLayout(context).apply {
+                                        id = android.view.View.generateViewId()
+                                        clipChildren = false
+                                        clipToPadding = false
+                                        setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                                        // Official Compose-parent / AndroidView-child interop:
+                                        // enable nested scrolling on the root returned by AndroidView.
+                                        ViewCompat.setNestedScrollingEnabled(this, true)
+                                    }
+                                },
+                                update = { container ->
+                                    onChapterHostReady(container, chapterManga, onFindChapters) { state ->
+                                        chapterListState = state
+                                    }
+                                },
+                            )
+                            if (chapterListState.isLoading && chapterListState.totalCount == 0) {
+                                Column(
+                                    Modifier.align(Alignment.TopCenter).padding(20.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                                    Spacer(Modifier.height(10.dp))
+                                    Text("Loading chapters…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                            chapterListState.error?.let { message ->
+                                Surface(
+                                    modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(12.dp),
+                                    color = MaterialTheme.colorScheme.errorContainer,
+                                    shape = RoundedCornerShape(12.dp),
+                                ) {
+                                    Text(message, Modifier.padding(14.dp), color = MaterialTheme.colorScheme.onErrorContainer)
+                                }
                             }
                         }
                     }
