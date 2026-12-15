@@ -546,6 +546,29 @@ class MangaDetailsController :
         if (embeddedChapterList) {
             ViewCompat.setNestedScrollingEnabled(binding.recycler, false)
             ViewCompat.setNestedScrollingEnabled(binding.swipeRefresh, false)
+            // The Compose LazyColumn is an ancestor of this AndroidView and can steal
+            // vertical drags before the native chapter RecyclerView starts scrolling.
+            // Disallow interception above SwipeRefreshLayout, not on SwipeRefreshLayout
+            // itself, so its pull-to-refresh gesture remains functional.
+            binding.recycler.addOnItemTouchListener(object : RecyclerView.SimpleOnItemTouchListener() {
+                override fun onInterceptTouchEvent(
+                    recyclerView: RecyclerView,
+                    event: MotionEvent,
+                ): Boolean {
+                    when (event.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> {
+                            (binding.swipeRefresh.parent as? ViewGroup)
+                                ?.requestDisallowInterceptTouchEvent(true)
+                        }
+                        MotionEvent.ACTION_UP,
+                        MotionEvent.ACTION_CANCEL -> {
+                            (binding.swipeRefresh.parent as? ViewGroup)
+                                ?.requestDisallowInterceptTouchEvent(false)
+                        }
+                    }
+                    return false
+                }
+            })
         }
         adapter?.isSwipeEnabled = true
         binding.recycler.layoutManager = LinearLayoutManagerAccurateOffset(view.context)
