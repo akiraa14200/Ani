@@ -540,12 +540,12 @@ class MangaDetailsController :
         adapter = MangaDetailsAdapter(this)
 
         binding.recycler.adapter = adapter
-        // The RecyclerView dispatches nested scroll to SwipeRefreshLayout. In the
-        // embedded Compose detail page, SwipeRefreshLayout must in turn forward those
-        // deltas through AndroidView to the parent LazyColumn at the sticky-tab boundary.
+        // The inline chapter tab owns a fixed viewport inside the Compose details page.
+        // Keep chapter gestures inside this native RecyclerView instead of forwarding
+        // nested deltas into the outer LazyColumn (which caused competing scroll/fling).
         if (embeddedChapterList) {
-            ViewCompat.setNestedScrollingEnabled(binding.recycler, true)
-            ViewCompat.setNestedScrollingEnabled(binding.swipeRefresh, true)
+            ViewCompat.setNestedScrollingEnabled(binding.recycler, false)
+            ViewCompat.setNestedScrollingEnabled(binding.swipeRefresh, false)
         }
         adapter?.isSwipeEnabled = true
         binding.recycler.layoutManager = LinearLayoutManagerAccurateOffset(view.context)
@@ -596,6 +596,12 @@ class MangaDetailsController :
                 }
             },
         )
+
+        if (embeddedChapterList) {
+            // Apply after scrollViewWith, which configures the normal standalone screen.
+            ViewCompat.setNestedScrollingEnabled(binding.recycler, false)
+            ViewCompat.setNestedScrollingEnabled(binding.swipeRefresh, false)
+        }
 
         binding.touchView.setOnTouchListener { _, event ->
             if (event.action == MotionEvent.ACTION_DOWN) {
