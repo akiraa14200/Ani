@@ -295,10 +295,11 @@ class MangaDetailsController :
         }
         setPaletteColor()
         adapter?.fastScroller = binding.fastScroller
-        binding.fastScroller.addOnScrollStateChangeListener {
-            activityBinding?.appBar?.y = 0f
-        }
-        binding.recycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+        if (!embeddedChapterList) {
+            binding.fastScroller.addOnScrollStateChangeListener {
+                activityBinding?.appBar?.y = 0f
+            }
+            binding.recycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
                 super.onScrolled(recyclerView, dx, dy)
 
@@ -332,7 +333,8 @@ class MangaDetailsController :
                     binding.fab.show()
                 }
             }
-        })
+            })
+        }
         binding.fab.transitionName = "details start reading transition"
         binding.fab.setOnClickListener { readNextChapter(it) }
         if (chapterListOnly) binding.fab.isVisible = false
@@ -342,7 +344,7 @@ class MangaDetailsController :
         binding.swipeRefresh.setOnRefreshListener {
             if (embeddedChapterList) refreshEmbeddedChapterList() else presenter.refreshAll()
         }
-        updateToolbarTitleAlpha()
+        if (!embeddedChapterList) updateToolbarTitleAlpha()
         if (presenter.preferences.themeMangaDetails().get()) {
             setItemColors()
         }
@@ -540,35 +542,12 @@ class MangaDetailsController :
         adapter = MangaDetailsAdapter(this)
 
         binding.recycler.adapter = adapter
-        // The inline chapter tab owns a fixed viewport inside the Compose details page.
-        // Keep chapter gestures inside this native RecyclerView instead of forwarding
-        // nested deltas into the outer LazyColumn (which caused competing scroll/fling).
+        // The embedded AndroidView host locks its ancestor chain for the full touch
+        // sequence before this RecyclerView receives ACTION_DOWN. Disable nested deltas
+        // here so the Compose LazyColumn cannot compete with the native chapter scroller.
         if (embeddedChapterList) {
             ViewCompat.setNestedScrollingEnabled(binding.recycler, false)
             ViewCompat.setNestedScrollingEnabled(binding.swipeRefresh, false)
-            // The Compose LazyColumn is an ancestor of this AndroidView and can steal
-            // vertical drags before the native chapter RecyclerView starts scrolling.
-            // Disallow interception above SwipeRefreshLayout, not on SwipeRefreshLayout
-            // itself, so its pull-to-refresh gesture remains functional.
-            binding.recycler.addOnItemTouchListener(object : RecyclerView.SimpleOnItemTouchListener() {
-                override fun onInterceptTouchEvent(
-                    recyclerView: RecyclerView,
-                    event: MotionEvent,
-                ): Boolean {
-                    when (event.actionMasked) {
-                        MotionEvent.ACTION_DOWN -> {
-                            (binding.swipeRefresh.parent as? ViewGroup)
-                                ?.requestDisallowInterceptTouchEvent(true)
-                        }
-                        MotionEvent.ACTION_UP,
-                        MotionEvent.ACTION_CANCEL -> {
-                            (binding.swipeRefresh.parent as? ViewGroup)
-                                ?.requestDisallowInterceptTouchEvent(false)
-                        }
-                    }
-                    return false
-                }
-            })
         }
         adapter?.isSwipeEnabled = true
         binding.recycler.layoutManager = LinearLayoutManagerAccurateOffset(view.context)
@@ -587,43 +566,48 @@ class MangaDetailsController :
             headerHeight = tHeight + (insetsCompat?.getInsets(systemBars())?.top ?: 0)
             binding.recycler.updatePaddingRelative(top = headerHeight + 4.dpToPx)
         }
-        scrollViewWith(
-            binding.recycler,
-            padBottom = true,
-            customPadding = true,
-            swipeRefreshLayout = binding.swipeRefresh,
-            afterInsets = { insets ->
+        if (embeddedChapterList) {
+            // Do not use scrollViewWith here: it drives the activity app bar and can
+            // translate the bottom navigation in response to this RecyclerView's scroll.
+            // The outer Compose page retains its own normal scroll behavior.
+            ViewCompat.setOnApplyWindowInsetsListener(binding.recycler) { _, insets ->
                 setInsets(insets, appbarHeight, offset)
-            },
-            liftOnScroll = {
-                colorToolbar(it)
-            },
-        )
-        binding.recycler.addOnScrollListener(
-            object : RecyclerView.OnScrollListener() {
-                override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-                    super.onScrolled(recyclerView, dx, dy)
-                    if (!isTablet) {
-                        updateToolbarTitleAlpha(isScrollingDown = dy > 0 && !binding.root.context.isTablet())
+                insets
+            }
+            binding.recycler.requestApplyInsets()
+        } else {
+            scrollViewWith(
+                binding.recycler,
+                padBottom = true,
+                customPadding = true,
+                swipeRefreshLayout = binding.swipeRefresh,
+                afterInsets = { insets ->
+                    setInsets(insets, appbarHeight, offset)
+                },
+                liftOnScroll = {
+                    colorToolbar(it)
+                },
+            )
+            binding.recycler.addOnScrollListener(
+                object : RecyclerView.OnScrollListener() {
+                    override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                        super.onScrolled(recyclerView, dx, dy)
+                        if (!isTablet) {
+                            updateToolbarTitleAlpha(isScrollingDown = dy > 0 && !binding.root.context.isTablet())
+                            val atTop = !recyclerView.canScrollVertically(-1)
+                            val tY = getHeader()?.binding?.backdrop?.translationY ?: 0f
+                            getHeader()?.binding?.backdrop?.translationY = max(0f, tY + dy * 0.25f)
+                            if (atTop) getHeader()?.binding?.backdrop?.translationY = 0f
+                        }
+                    }
+
+                    override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
                         val atTop = !recyclerView.canScrollVertically(-1)
-                        val tY = getHeader()?.binding?.backdrop?.translationY ?: 0f
-                        getHeader()?.binding?.backdrop?.translationY = max(0f, tY + dy * 0.25f)
+                        updateToolbarTitleAlpha()
                         if (atTop) getHeader()?.binding?.backdrop?.translationY = 0f
                     }
-                }
-
-                override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
-                    val atTop = !recyclerView.canScrollVertically(-1)
-                    updateToolbarTitleAlpha()
-                    if (atTop) getHeader()?.binding?.backdrop?.translationY = 0f
-                }
-            },
-        )
-
-        if (embeddedChapterList) {
-            // Apply after scrollViewWith, which configures the normal standalone screen.
-            ViewCompat.setNestedScrollingEnabled(binding.recycler, false)
-            ViewCompat.setNestedScrollingEnabled(binding.swipeRefresh, false)
+                },
+            )
         }
 
         binding.touchView.setOnTouchListener { _, event ->
