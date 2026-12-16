@@ -39,12 +39,6 @@ class ChapterHolder(
             adapter.delegate.startDownloadRange(flexibleAdapterPosition)
             true
         }
-        binding.markReadButton.setOnClickListener {
-            adapter.controller.markChapterReadFromButton(flexibleAdapterPosition)
-        }
-        binding.readChapterButton.setOnClickListener {
-            adapter.controller.openChapterFromButton(flexibleAdapterPosition, it)
-        }
     }
 
     fun bind(item: ChapterItem, manga: Manga) {
@@ -54,14 +48,6 @@ class ChapterHolder(
         itemView.transitionName = "details chapter ${chapter.id ?: 0L} transition"
         binding.chapterTitle.text =
             chapter.preferredChapterName(itemView.context, manga, adapter.preferences)
-        binding.markReadButton.setImageResource(
-            if (item.read) R.drawable.ic_check_circle_24dp else R.drawable.ic_check_box_outline_blank_24dp,
-        )
-        binding.markReadButton.contentDescription = if (item.read) {
-            "Mark chapter as unread"
-        } else {
-            "Mark chapter as read"
-        }
 
         binding.downloadButton.downloadButton.isVisible = !manga.isLocal() && !isLocked
         localSource = manga.isLocal()
