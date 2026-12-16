@@ -81,15 +81,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
-import android.widget.FrameLayout
-import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.view.Menu
 import android.view.MenuInflater
 import android.view.MenuItem
-import android.view.MotionEvent
 import coil3.compose.AsyncImage
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.track.anilist.AnilistCatalogueApi
@@ -103,7 +99,6 @@ import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.ui.base.controller.BaseComposeController
 import eu.kanade.tachiyomi.ui.manga.MangaDetailsController
-import com.bluelinelabs.conductor.RouterTransaction
 import eu.kanade.tachiyomi.ui.source.BrowseController
 import eu.kanade.tachiyomi.util.view.withFadeTransaction
 import ryko.data.DatabaseHandler
@@ -125,34 +120,6 @@ import ryko.presentation.components.RykoOutlinedCard
 import ryko.presentation.components.RykoSectionDivider
 
 private enum class HomeMode { Anime, Manga }
-
-/**
- * Keeps vertical gestures that begin inside the embedded chapter viewport with its
- * RecyclerView. The Compose LazyColumn can still scroll normally when a gesture starts
- * outside this host (for example, on the title header or tabs).
- */
-private class EmbeddedChapterHostLayout(context: Context) : FrameLayout(context) {
-    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        val action = event.actionMasked
-        if (action == MotionEvent.ACTION_DOWN) {
-            parent?.requestDisallowInterceptTouchEvent(true)
-        }
-
-        val handled = super.dispatchTouchEvent(event)
-
-        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
-            parent?.requestDisallowInterceptTouchEvent(false)
-        }
-        return handled
-    }
-}
-
-private data class EmbeddedChapterListState(
-    val totalCount: Int = 0,
-    val visibleCount: Int = 0,
-    val isLoading: Boolean = true,
-    val error: String? = null,
-)
 
 class HomeController : BaseComposeController() {
 
@@ -300,7 +267,7 @@ class HomeController : BaseComposeController() {
                     }
                 },
                 onFindChapters = {
-                    // Also used by the embedded chapter header's Change Source action.
+                    // Source selection is handled before opening the standalone chapter browser.
                     showFindChaptersPicker = true
                 },
                 selectedChapterManga = selectedChapterManga,
@@ -317,10 +284,9 @@ class HomeController : BaseComposeController() {
                     onMangaSelected = { sourceManga ->
                         screenScope.launch { runCatching { saveLinkedManga(selected.id, sourceManga) } }
                         selectedChapterManga = sourceManga
-                        val isFindChaptersAction = showFindChaptersPicker
                         showReadPicker = false
                         showFindChaptersPicker = false
-                        // Both source selection paths lead to the independent chapter browser.
+                        // Source selection leads to the independent chapter browser.
                         openChapterScreen(sourceManga)
                     },
                 )
