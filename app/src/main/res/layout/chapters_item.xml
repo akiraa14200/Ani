@@ -76,7 +76,7 @@
             android:ellipsize="end"
             android:maxLines="2"
             app:layout_constraintBottom_toTopOf="@id/chapter_scanlator"
-            app:layout_constraintEnd_toStartOf="@id/download_button"
+            app:layout_constraintEnd_toStartOf="@id/chapter_actions"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent"
             tools:text="Chapter 123 - The Real One" />
@@ -96,14 +96,52 @@
             app:layout_constraintTop_toBottomOf="@+id/chapter_title"
             tools:text="3 days ago • On page 45 • Scanlator" />
 
-        <include
-            layout="@layout/download_button"
-            android:id="@+id/download_button"
-            android:layout_width="64dp"
-            android:layout_height="0dp"
+        <LinearLayout
+            android:id="@+id/chapter_actions"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintTop_toTopOf="parent" />
+            app:layout_constraintTop_toTopOf="parent">
+
+            <ImageButton
+                android:id="@+id/mark_read_button"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Mark chapter as read"
+                android:padding="8dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_check_box_outline_blank_24dp"
+                android:tint="?attr/colorPrimary" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/read_chapter_button"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:layout_marginStart="2dp"
+                android:backgroundTint="?attr/colorSecondaryContainer"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minWidth="0dp"
+                android:minHeight="40dp"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:text="Read"
+                android:textColor="?attr/colorOnSecondaryContainer"
+                app:cornerRadius="14dp"
+                app:icon="@drawable/ic_play_arrow_24dp"
+                app:iconPadding="4dp"
+                app:iconTint="?attr/colorOnSecondaryContainer" />
+
+            <include
+                layout="@layout/download_button"
+                android:id="@+id/download_button"
+                android:layout_width="56dp"
+                android:layout_height="match_parent" />
+        </LinearLayout>
     </androidx.constraintlayout.widget.ConstraintLayout>
 
 </FrameLayout>
