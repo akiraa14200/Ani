@@ -283,15 +283,17 @@ class MangaDetailsController :
 
         setTabletMode(view)
         setRecycler(view)
-        // Dedicated placeholder UI for the embedded Details > Chapters tab.
-        // The standalone chapter browser uses a different controller instance.
+        // Keep the real native chapter RecyclerView visible in the embedded tab.
+        // Disable only SwipeRefreshLayout's pull gesture so it cannot compete with
+        // the Compose parent; nested scroll from RecyclerView is bridged to Compose.
+        // The standalone chapter browser uses its own controller and remains unchanged.
         if (embeddedChapterList) {
-            binding.swipeRefresh.isVisible = false
+            binding.swipeRefresh.isVisible = true
+            binding.swipeRefresh.isEnabled = false
             binding.fastScroller.isVisible = false
             binding.touchView.isVisible = false
             binding.fab.isVisible = false
             binding.mangaCoverFull.isVisible = false
-            binding.embeddedChaptersPlaceholder.isVisible = true
         }
         // Chapter-only screens need their native header before the first chapter refresh completes.
         if (chapterListOnly) addMangaHeader()
@@ -553,12 +555,10 @@ class MangaDetailsController :
         adapter = MangaDetailsAdapter(this)
 
         binding.recycler.adapter = adapter
-        // The embedded AndroidView host locks its ancestor chain for the full touch
-        // sequence before this RecyclerView receives ACTION_DOWN. Disable nested deltas
-        // here so the Compose LazyColumn cannot compete with the native chapter scroller.
+        // RecyclerView must dispatch nested scroll deltas through AndroidView to
+        // the Compose LazyColumn that owns the surrounding Manga Details page.
         if (embeddedChapterList) {
-            ViewCompat.setNestedScrollingEnabled(binding.recycler, false)
-            ViewCompat.setNestedScrollingEnabled(binding.swipeRefresh, false)
+            ViewCompat.setNestedScrollingEnabled(binding.recycler, true)
         }
         adapter?.isSwipeEnabled = true
         binding.recycler.layoutManager = LinearLayoutManagerAccurateOffset(view.context)
