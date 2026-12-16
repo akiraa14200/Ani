@@ -79,18 +79,18 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import android.widget.FrameLayout
-import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.view.Menu
 import android.view.MenuInflater
 import android.view.MenuItem
-import android.view.MotionEvent
 import coil3.compose.AsyncImage
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.track.anilist.AnilistCatalogueApi
@@ -126,27 +126,6 @@ import ryko.presentation.components.RykoOutlinedCard
 import ryko.presentation.components.RykoSectionDivider
 
 private enum class HomeMode { Anime, Manga }
-
-/**
- * Keeps vertical gestures that begin inside the embedded chapter viewport with its
- * RecyclerView. The Compose LazyColumn can still scroll normally when a gesture starts
- * outside this host (for example, on the title header or tabs).
- */
-private class EmbeddedChapterHostLayout(context: Context) : FrameLayout(context) {
-    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        val action = event.actionMasked
-        if (action == MotionEvent.ACTION_DOWN) {
-            parent?.requestDisallowInterceptTouchEvent(true)
-        }
-
-        val handled = super.dispatchTouchEvent(event)
-
-        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
-            parent?.requestDisallowInterceptTouchEvent(false)
-        }
-        return handled
-    }
-}
 
 private data class EmbeddedChapterListState(
     val totalCount: Int = 0,
@@ -1105,6 +1084,9 @@ private fun CatalogueDetail(
     var castError by remember(media.id) { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    // Bridge nested scroll deltas from the native RecyclerView inside AndroidView
+    // into this Compose LazyColumn. This allows scroll hand-off at the child boundaries.
+    val nestedScrollInteropConnection = rememberNestedScrollInteropConnection()
     val uriHandler = LocalUriHandler.current
     val aniListUrl = "https://anilist.co/${if (type == "MANGA") "manga" else "anime"}/${media.id}"
     val isManga = type == "MANGA"
@@ -1131,6 +1113,7 @@ private fun CatalogueDetail(
         state = detailListState,
         modifier = Modifier
             .fillMaxSize()
+            .nestedScroll(nestedScrollInteropConnection)
             .background(MaterialTheme.colorScheme.background)
             .navigationBarsPadding(),
         contentPadding = PaddingValues(bottom = 40.dp),
@@ -1495,7 +1478,7 @@ private fun CatalogueDetail(
                             AndroidView(
                                 modifier = Modifier.fillMaxSize(),
                                 factory = { context ->
-                                    EmbeddedChapterHostLayout(context).apply {
+                                    FrameLayout(context).apply {
                                         id = android.view.View.generateViewId()
                                         clipChildren = false
                                         clipToPadding = false
