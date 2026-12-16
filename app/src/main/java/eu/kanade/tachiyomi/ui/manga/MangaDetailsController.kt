@@ -289,7 +289,14 @@ class MangaDetailsController :
         // The standalone chapter browser uses its own controller and remains unchanged.
         if (embeddedChapterList) {
             binding.swipeRefresh.isVisible = true
-            binding.swipeRefresh.isEnabled = false
+            // Keep SwipeRefreshLayout enabled so it accepts and forwards nested-scroll
+            // callbacks from RecyclerView to the Compose AndroidView host. Disabling
+            // the whole layout also disables onStartNestedScroll(), breaking handoff
+            // when the sticky detail tabs reach the top of the screen.
+            binding.swipeRefresh.isEnabled = true
+            // Prevent pull-to-refresh without disabling SwipeRefreshLayout's nested-scroll
+            // parent behavior. Returning true tells it the child can always scroll up.
+            binding.swipeRefresh.setOnChildScrollUpCallback { _, _ -> true }
             binding.fastScroller.isVisible = false
             binding.touchView.isVisible = false
             binding.fab.isVisible = false
