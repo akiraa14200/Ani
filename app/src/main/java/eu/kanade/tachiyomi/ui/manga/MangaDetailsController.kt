@@ -1263,11 +1263,19 @@ class MangaDetailsController :
     }
 
     fun markChapterReadFromButton(position: Int) {
+        if (position == RecyclerView.NO_POSITION) return
         val item = adapter?.getItem(position) as? ChapterItem ?: return
-        presenter.markChaptersRead(listOf(item), !item.chapter.read)
+        val markAsRead = !item.chapter.read
+        presenter.markChaptersRead(listOf(item), markAsRead, deleteNow = false)
+        if (markAsRead) {
+            updateTrackChapterMarkedAsRead(presenter.preferences, item.chapter, manga?.id) {
+                presenter.fetchTracks()
+            }
+        }
     }
 
     fun openChapterFromButton(position: Int, sharedElement: View) {
+        if (position == RecyclerView.NO_POSITION) return
         val item = adapter?.getItem(position) as? ChapterItem ?: return
         openChapter(item.chapter, sharedElement)
     }
