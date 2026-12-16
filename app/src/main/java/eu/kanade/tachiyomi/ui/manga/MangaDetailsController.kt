@@ -283,13 +283,12 @@ class MangaDetailsController :
 
         setTabletMode(view)
         setRecycler(view)
-        // Start the embedded Details > Chapters tab as an empty surface.
-        // The standalone chapter browser is intentionally unaffected.
+        // Keep the embedded Details > Chapters tab completely blank while it is
+        // being rebuilt. Hide this controller's entire view, not just its list.
+        // The standalone chapter browser uses a different controller instance and
+        // remains unchanged.
         if (embeddedChapterList) {
-            binding.recycler.isVisible = false
-            binding.fastScroller.isVisible = false
-            binding.swipeRefresh.isEnabled = false
-            binding.fab.isVisible = false
+            binding.root.isVisible = false
         }
         // Chapter-only screens need their native header before the first chapter refresh completes.
         if (chapterListOnly) addMangaHeader()
