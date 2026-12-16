@@ -1262,6 +1262,16 @@ class MangaDetailsController :
         (activity as? MainActivity)?.setUndoSnackBar(snack)
     }
 
+    fun markChapterReadFromButton(position: Int) {
+        val item = adapter?.getItem(position) as? ChapterItem ?: return
+        presenter.markChaptersRead(listOf(item), !item.chapter.read)
+    }
+
+    fun openChapterFromButton(position: Int, sharedElement: View) {
+        val item = adapter?.getItem(position) as? ChapterItem ?: return
+        openChapter(item.chapter, sharedElement)
+    }
+
     private fun bookmarkChapters(chapters: List<ChapterItem>, bookmarked: Boolean) {
         presenter.bookmarkChapters(chapters, bookmarked)
     }
