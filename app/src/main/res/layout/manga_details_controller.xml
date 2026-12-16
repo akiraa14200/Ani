@@ -84,8 +84,6 @@
             android:layout_height="wrap_content"
             android:layout_gravity="center_horizontal"
             android:text="Extensions"
-            app:icon="@drawable/ic_extension_24dp"
-            app:iconPadding="8dp"
             app:cornerRadius="18dp" />
 
         <ScrollView
