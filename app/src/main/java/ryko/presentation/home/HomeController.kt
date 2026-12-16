@@ -47,6 +47,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -1444,15 +1445,45 @@ private fun CatalogueDetail(
                         }
                     } else if (chapterManga == null) {
                         Column(
-                            Modifier.fillParentMaxHeight().fillMaxWidth().padding(20.dp),
-                            verticalArrangement = Arrangement.Center,
-                            horizontalAlignment = Alignment.CenterHorizontally,
+                            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            Text("Find your chapters", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                            Spacer(Modifier.height(8.dp))
-                            Text("Choose a manga extension entry to continue.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Spacer(Modifier.height(16.dp))
-                            FilledTonalButton(onClick = onFindChapters) { Text("Find chapters") }
+                            FilledTonalButton(
+                                onClick = { },
+                                modifier = Modifier.align(Alignment.CenterHorizontally),
+                            ) {
+                                Text("Extensions")
+                            }
+                            repeat(10) { index ->
+                                var isChecked by remember(media.id, index) { mutableStateOf(false) }
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(18.dp),
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    ),
+                                    border = androidx.compose.foundation.BorderStroke(
+                                        1.dp,
+                                        MaterialTheme.colorScheme.outlineVariant,
+                                    ),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().height(64.dp).padding(start = 16.dp, end = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Text(
+                                            "Chapter ${index + 1}",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Medium,
+                                        )
+                                        Checkbox(
+                                            checked = isChecked,
+                                            onCheckedChange = { isChecked = it },
+                                        )
+                                    }
+                                }
+                            }
                         }
                     } else {
                         Box(
