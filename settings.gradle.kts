@@ -20,8 +20,8 @@ dependencyResolutionManagement {
     }
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-        mavenCentral()
         google()
+        mavenCentral()
         maven("https://jitpack.io")
         maven("https://plugins.gradle.org/m2/")
         maven("https://s01.oss.sonatype.org/content/repositories/releases/")
