@@ -1263,6 +1263,8 @@ class MangaDetailsController :
         (activity as? MainActivity)?.setUndoSnackBar(snack)
     }
 
+    fun shouldShowEmbeddedChapterActions(): Boolean = embeddedChapterList
+
     fun markChapterReadFromButton(position: Int) {
         if (position == RecyclerView.NO_POSITION) return
         val item = adapter?.getItem(position) as? ChapterItem ?: return
