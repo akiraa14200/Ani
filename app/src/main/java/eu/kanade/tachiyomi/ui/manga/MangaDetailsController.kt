@@ -100,6 +100,7 @@ import eu.kanade.tachiyomi.ui.source.globalsearch.GlobalSearchController
 import eu.kanade.tachiyomi.ui.webview.WebViewActivity
 import eu.kanade.tachiyomi.util.addOrRemoveToFavorites
 import eu.kanade.tachiyomi.util.chapter.updateTrackChapterMarkedAsRead
+import eu.kanade.tachiyomi.util.chapter.updateTrackChapterRead
 import eu.kanade.tachiyomi.util.isLocal
 import eu.kanade.tachiyomi.util.moveCategories
 import eu.kanade.tachiyomi.util.storage.getUriCompat
@@ -1268,7 +1269,15 @@ class MangaDetailsController :
         val markAsRead = !item.chapter.read
         presenter.markChaptersRead(listOf(item), markAsRead, deleteNow = false)
         if (markAsRead) {
-            updateTrackChapterMarkedAsRead(presenter.preferences, item.chapter, manga?.id) {
+            // This explicit chapter action always syncs progress, independently of the
+            // global "track marked as read" preference used by swipe gestures.
+            viewScope.launchIO {
+                updateTrackChapterRead(
+                    presenter.preferences,
+                    manga?.id,
+                    item.chapter.chapter_number,
+                    retryWhenOnline = true,
+                )
                 presenter.fetchTracks()
             }
         }
