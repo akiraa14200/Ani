@@ -79,7 +79,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.view.ViewCompat
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -1474,9 +1473,6 @@ private fun CatalogueDetail(
                                 modifier = Modifier.fillMaxSize(),
                                 factory = { context ->
                                     FrameLayout(context).apply {
-                                        // AndroidView is the nested-scrolling parent for the
-                                        // native RecyclerView hosted inside this View hierarchy.
-                                        ViewCompat.setNestedScrollingEnabled(this, true)
                                         id = android.view.View.generateViewId()
                                         clipChildren = false
                                         clipToPadding = false
