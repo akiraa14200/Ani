@@ -35,6 +35,12 @@ class ChapterHolder(
     private var localSource = false
 
     init {
+        binding.markReadButton.setOnClickListener {
+            adapter.controller.markChapterReadFromButton(flexibleAdapterPosition)
+        }
+        binding.readChapterButton.setOnClickListener {
+            adapter.controller.openChapterFromButton(flexibleAdapterPosition, it)
+        }
         binding.downloadButton.downloadButton.setOnLongClickListener {
             adapter.delegate.startDownloadRange(flexibleAdapterPosition)
             true
@@ -43,6 +49,12 @@ class ChapterHolder(
 
     fun bind(item: ChapterItem, manga: Manga) {
         val chapter = item.chapter
+        val showCatalogueActions = adapter.controller.shouldShowEmbeddedChapterActions()
+        binding.chapterActions.isVisible = showCatalogueActions
+        binding.markReadButton.setImageResource(
+            if (item.read) R.drawable.ic_check_circle_24dp else R.drawable.ic_check_box_outline_blank_24dp,
+        )
+        binding.markReadButton.contentDescription = if (item.read) "Mark chapter as unread" else "Mark chapter as read"
         val isLocked = item.isLocked
         applyChapterForeground()
         itemView.transitionName = "details chapter ${chapter.id ?: 0L} transition"
