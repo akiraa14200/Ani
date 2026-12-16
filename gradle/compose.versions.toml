@@ -1,8 +1,9 @@
 [versions]
-compose = "2026.02.00"
+# Compose UI 1.14 alpha includes the AndroidView nested-scroll forwarding fix (I74782).
+compose = "2026.12.00"
 
 [libraries]
-bom = { module = "androidx.compose:compose-bom", version.ref = "compose" }
+bom = { module = "androidx.compose:compose-bom-alpha", version.ref = "compose" }
 animation = { module = "androidx.compose.animation:animation" }
 foundation = { module = "androidx.compose.foundation:foundation" }
 material3 = { module = "androidx.compose.material3:material3", version = "1.5.0-alpha14" }
