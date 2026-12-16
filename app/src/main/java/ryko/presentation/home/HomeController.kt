@@ -271,6 +271,7 @@ class HomeController : BaseComposeController() {
                     showFindChaptersPicker = true
                 },
                 selectedChapterManga = selectedChapterManga,
+                chapterSourceName = selectedChapterManga?.let { linkedSourceManager.getOrStub(it.source).name },
                 onOpenChapterBrowser = { selectedChapterManga?.let(::openChapterScreen) },
             )
             if ((showReadPicker || showFindChaptersPicker) && selectedMediaType == "MANGA") {
@@ -994,6 +995,7 @@ private fun CatalogueDetail(
     onRead: () -> Unit,
     onFindChapters: () -> Unit,
     selectedChapterManga: Manga?,
+    chapterSourceName: String?,
     onOpenChapterBrowser: () -> Unit,
 ) {
     val detailListState = rememberLazyListState()
@@ -1365,12 +1367,17 @@ private fun CatalogueDetail(
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 Text(
-                                    "Chapter browser",
+                                    chapterSourceName ?: "Selected source",
                                     style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.SemiBold,
                                 )
                                 Text(
-                                    "Browse, filter, sort, and open chapters on a dedicated screen. The reader itself stays unchanged.",
+                                    "Chapter list from this source",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    "Each chapter has separate completion and read actions. Completion updates your tracker; reading opens the original reader.",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -1378,7 +1385,7 @@ private fun CatalogueDetail(
                                     onClick = onOpenChapterBrowser,
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
-                                    Text("Open chapter browser")
+                                    Text("Open chapters")
                                 }
                                 TextButton(
                                     onClick = onFindChapters,
