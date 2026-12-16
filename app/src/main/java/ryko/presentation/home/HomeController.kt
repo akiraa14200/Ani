@@ -79,8 +79,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.core.view.ViewCompat
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -1084,9 +1083,6 @@ private fun CatalogueDetail(
     var castError by remember(media.id) { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    // Bridge nested scroll deltas from the native RecyclerView inside AndroidView
-    // into this Compose LazyColumn. This allows scroll hand-off at the child boundaries.
-    val nestedScrollInteropConnection = rememberNestedScrollInteropConnection()
     val uriHandler = LocalUriHandler.current
     val aniListUrl = "https://anilist.co/${if (type == "MANGA") "manga" else "anime"}/${media.id}"
     val isManga = type == "MANGA"
@@ -1113,7 +1109,6 @@ private fun CatalogueDetail(
         state = detailListState,
         modifier = Modifier
             .fillMaxSize()
-            .nestedScroll(nestedScrollInteropConnection)
             .background(MaterialTheme.colorScheme.background)
             .navigationBarsPadding(),
         contentPadding = PaddingValues(bottom = 40.dp),
@@ -1479,6 +1474,9 @@ private fun CatalogueDetail(
                                 modifier = Modifier.fillMaxSize(),
                                 factory = { context ->
                                     FrameLayout(context).apply {
+                                        // AndroidView is the nested-scrolling parent for the
+                                        // native RecyclerView hosted inside this View hierarchy.
+                                        ViewCompat.setNestedScrollingEnabled(this, true)
                                         id = android.view.View.generateViewId()
                                         clipChildren = false
                                         clipToPadding = false
