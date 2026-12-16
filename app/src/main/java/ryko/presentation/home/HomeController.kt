@@ -1478,14 +1478,10 @@ private fun CatalogueDetail(
                             AndroidView(
                                 modifier = Modifier.fillMaxSize(),
                                 factory = { context ->
-                                    FrameLayout(context).apply {
+                                    NestedScrollFrameLayout(context).apply {
                                         id = android.view.View.generateViewId()
-                                        // Compose BOM 2026.02 predates the AndroidView nested-scroll
-                                        // host fix. AndroidViewHolder checks this root flag before
-                                        // forwarding nested deltas from descendant RecyclerViews.
-                                        // Enable it on the hosted root (not only the RecyclerView)
-                                        // so the chapter list can hand scrolling to the Compose LazyColumn.
-                                        androidx.core.view.ViewCompat.setNestedScrollingEnabled(this, true)
+                                        // Forward nested scroll from SwipeRefreshLayout/RecyclerView
+                                        // through AndroidViewHolder to the parent Compose LazyColumn.
                                         clipChildren = false
                                         clipToPadding = false
                                         setBackgroundColor(android.graphics.Color.TRANSPARENT)
