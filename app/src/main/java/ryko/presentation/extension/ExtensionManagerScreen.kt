@@ -277,8 +277,8 @@ class ExtensionManagerScreen : Screen() {
             AlertDialog(
                 onDismissRequest = { pendingTrust = null },
                 icon = { Icon(Icons.Outlined.VerifiedUser, contentDescription = null) },
-                title = { Text("Trust extension?") },
-                text = { Text("Trusting ${extension.name} allows its sources and code to run. Only trust extensions from repositories you recognize.") },
+                title = { Text("Trust extension?", style = MaterialTheme.typography.headlineSmall) },
+                text = { Text("Trusting ${extension.name} allows its sources and code to run. Only trust extensions from repositories you recognize.", style = MaterialTheme.typography.bodyLarge) },
                 confirmButton = {
                     TextButton(onClick = {
                         scope.launch {
@@ -294,8 +294,8 @@ class ExtensionManagerScreen : Screen() {
         pendingUninstall?.let { extension ->
             AlertDialog(
                 onDismissRequest = { pendingUninstall = null },
-                title = { Text("Uninstall extension?") },
-                text = { Text("Remove ${extension.name} and its sources from Ryko?") },
+                title = { Text("Uninstall extension?", style = MaterialTheme.typography.headlineSmall) },
+                text = { Text("Remove ${extension.name} and its sources from Ryko?", style = MaterialTheme.typography.bodyLarge) },
                 confirmButton = {
                     TextButton(onClick = {
                         manager.uninstallExtension(extension.pkgName)
