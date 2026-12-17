@@ -30,15 +30,39 @@ class CrashLogUtil(private val context: Context) {
     suspend fun dumpLogs(exception: Throwable? = null) = withNonCancellableContext {
         try {
             val file = context.createFileInCacheDir("ryko_crash_logs.txt")
-            file.appendText(getDebugInfo() + "\n\n")
-            file.appendText(getExtensionsInfo() + "\n\n")
-            exception?.let { file.appendText("$it\n\n") }
+            // Start a fresh report so a previous failed export cannot leave stale data.
+            file.writeText(
+                buildString {
+                    appendLine("Ryko crash report")
+                    appendLine(getDebugInfo())
+                    appendLine()
+                    appendLine(getExtensionsInfo())
+                    appendLine()
+                    if (exception != null) {
+                        appendLine("=== Uncaught exception ===")
+                        appendLine(exception.stackTraceToString())
+                        appendLine()
+                    }
+                    appendLine("=== Android error log ===")
+                },
+            )
 
-            Runtime.getRuntime().exec("logcat *:E -d -f ${file.absolutePath}")
+            // Runtime.exec(String) does not invoke a shell, does not wait for completion,
+            // and the old "-f" form overwrote the report after its header was written.
+            // Redirect the logcat process output in append mode and wait before sharing.
+            val process = ProcessBuilder("logcat", "-d", "-v", "threadtime", "*:E")
+                .redirectErrorStream(true)
+                .redirectOutput(ProcessBuilder.Redirect.appendTo(file))
+                .start()
+            val exitCode = process.waitFor()
+            if (exitCode != 0) {
+                file.appendText("\\nlogcat exited with code $exitCode\\n")
+            }
 
             showNotification(file.getUriCompat(context))
-        } catch (e: IOException) {
-            withUIContext { context.toast("Failed to get logs") }
+        } catch (e: Exception) {
+            Logger.e(e) { "Failed to create crash report" }
+            withUIContext { context.toast("Failed to get logs: ${e.message ?: e.javaClass.simpleName}") }
         }
     }
 
