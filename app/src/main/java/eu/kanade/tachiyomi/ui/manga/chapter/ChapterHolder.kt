@@ -188,7 +188,12 @@ class ChapterHolder(
     }
 
     /** Use the active theme token so chapter actions follow Ryko palettes and dynamic colours. */
-    private fun rykoAccentColor(): Int = itemView.context.getResourceColor(R.attr.colorPrimary)
+    private fun rykoAccentColor(): Int =
+        if (adapter.preferences.themeMangaDetails().get()) {
+            adapter.controller.accentColor() ?: itemView.context.getResourceColor(R.attr.colorPrimary)
+        } else {
+            itemView.context.getResourceColor(R.attr.colorPrimary)
+        }
 
     fun notifyStatus(status: Download.State, locked: Boolean, progress: Int, animated: Boolean = false) = with(binding.downloadButton.downloadButton) {
         rykoAccentColor()?.let {
