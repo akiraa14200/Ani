@@ -105,7 +105,14 @@ class ChapterUtil {
             }
         }
 
-        private fun readColor(context: Context): Int = context.getResourceColor(R.attr.colorOnSurfaceVariant)
+        private fun readColor(context: Context): Int {
+            // Read chapters remain secondary while inheriting the active theme foreground.
+            // Avoid fixed disabled-text resources that can disappear on dark surfaces.
+            return ColorUtils.setAlphaComponent(
+                context.getResourceColor(R.attr.colorOnSurface),
+                184,
+            )
+        }
 
         private fun unreadColor(context: Context, secondary: Boolean = false): Int {
             val color = context.getResourceColor(R.attr.colorOnSurface)
