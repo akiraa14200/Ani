@@ -48,7 +48,12 @@ class ChapterHolder(
     fun bind(item: ChapterItem, manga: Manga) {
         val chapter = item.chapter
         val showCatalogueActions = adapter.controller.shouldShowEmbeddedChapterActions()
-        binding.chapterActions.isVisible = showCatalogueActions
+        val canDownloadChapter = !manga.isLocal() && !item.isLocked
+        // Keep the download control available in the normal chapter list too.
+        // The read/mark-read shortcuts remain limited to embedded catalogue lists.
+        binding.chapterActions.isVisible = showCatalogueActions || canDownloadChapter
+        binding.markReadButton.isVisible = showCatalogueActions
+        binding.readChapterButton.isVisible = showCatalogueActions
         binding.markReadButton.setImageResource(
             if (item.read) R.drawable.ic_check_circle_24dp else R.drawable.ic_check_box_outline_blank_24dp,
         )
@@ -59,7 +64,7 @@ class ChapterHolder(
         binding.chapterTitle.text =
             chapter.preferredChapterName(itemView.context, manga, adapter.preferences)
 
-        binding.downloadButton.downloadButton.isVisible = !manga.isLocal() && !isLocked
+        binding.downloadButton.downloadButton.isVisible = canDownloadChapter
         localSource = manga.isLocal()
 
         ChapterUtil.setTextViewForChapter(binding.chapterTitle, item, hideStatus = isLocked)

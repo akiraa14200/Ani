@@ -24,16 +24,10 @@ class ChapterGroupDecoration(
     private val innerRadius = 6.dpToPx.toFloat()
 
     private val baseSurfaceColor = context.getResourceColor(R.attr.colorSurfaceContainerLow)
-    private val baseOutlineColor = context.getResourceColor(R.attr.colorOutlineVariant)
     private val surfacePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = baseSurfaceColor
         style = Paint.Style.FILL
     }
-    private val dividerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = baseOutlineColor
-        strokeWidth = 1.dpToPx.toFloat()
-    }
-
     private val rect = RectF()
     private val path = Path()
     private val radii = FloatArray(8)
@@ -42,7 +36,6 @@ class ChapterGroupDecoration(
         // Reuse the native cover palette on the chapter group without sacrificing text contrast.
         val coverAccent = adapter.controller.accentColor()
         surfacePaint.color = coverAccent?.let { ColorUtils.blendARGB(baseSurfaceColor, it, 0.10f) } ?: baseSurfaceColor
-        dividerPaint.color = coverAccent?.let { ColorUtils.blendARGB(baseOutlineColor, it, 0.16f) } ?: baseOutlineColor
         for (index in 0 until parent.childCount) {
             val child = parent.getChildAt(index)
             val position = parent.getChildAdapterPosition(child)
@@ -74,19 +67,7 @@ class ChapterGroupDecoration(
             path.addRoundRect(rect, radii, Path.Direction.CW)
             canvas.drawPath(path, surfacePaint)
 
-            // Keep the shared chapter surface readable while using the active theme outline.
-            val hasNextChapter = position < adapter.itemCount - 1 &&
-                adapter.getItem(position + 1) is ChapterItem
-            if (hasNextChapter) {
-                val dividerY = child.bottom.toFloat()
-                canvas.drawLine(
-                    rect.left + 20.dpToPx,
-                    dividerY,
-                    rect.right - 20.dpToPx,
-                    dividerY,
-                    dividerPaint,
-                )
-            }
+
         }
     }
 

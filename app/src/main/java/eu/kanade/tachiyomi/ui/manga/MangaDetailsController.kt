@@ -574,8 +574,8 @@ class MangaDetailsController :
         adapter?.isSwipeEnabled = true
         binding.recycler.layoutManager = LinearLayoutManagerAccurateOffset(view.context)
         binding.recycler.addItemDecoration(ChapterGroupDecoration(view.context, adapter!!))
-        // Chapter rows draw their own 1dp separators. A RecyclerView item
-        // decoration here adds extra vertical offsets and breaks the grouped surface.
+        // The item decoration paints only the rounded chapter-card surfaces;
+        // no divider strokes are drawn between rows.
         binding.recycler.setHasFixedSize(true)
         val appbarHeight = activityBinding?.appBar?.attrToolbarHeight ?: 0
         val offset = 10.dpToPx
