@@ -319,7 +319,7 @@
         <item name="buttonTint">@null</item>
     </style>
 
-    <style name="Widget.Tachiyomi.BottomNavigationView" parent="Widget.Material3.BottomNavigationView">
+    <style name="Widget.Tachiyomi.BottomNavigationView" parent="Widget.MaterialComponents.BottomNavigationView">
         <item name="itemPaddingBottom">10dp</item>
         <item name="itemPaddingTop">10dp</item>
         <item name="android:minHeight">68dp</item>
@@ -332,7 +332,7 @@
         <item name="tabRippleColor">?colorControlHighlight</item>
     </style>
 
-    <style name="Widget.Tachiyomi.NavigationRail" parent="Widget.Material3.NavigationRailView">
+    <style name="Widget.Tachiyomi.NavigationRail" parent="Widget.MaterialComponents.NavigationRailView">
         <item name="android:minHeight">68dp</item>
         <item name="itemIconTint">@color/bottom_nav_item_selector</item>
         <item name="itemRippleColor">@color/ripple_nav</item>
