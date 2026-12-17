@@ -9,6 +9,7 @@ import android.graphics.drawable.StateListDrawable
 import android.view.View
 import androidx.core.animation.doOnEnd
 import androidx.core.animation.doOnStart
+import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.view.isVisible
 import androidx.core.widget.TextViewCompat
 import eu.kanade.tachiyomi.R
@@ -48,12 +49,17 @@ class ChapterHolder(
     fun bind(item: ChapterItem, manga: Manga) {
         val chapter = item.chapter
         val showCatalogueActions = adapter.controller.shouldShowEmbeddedChapterActions()
-        val canDownloadChapter = !manga.isLocal() && !item.isLocked
-        // Keep the download control available in the normal chapter list too.
-        // The read/mark-read shortcuts remain limited to embedded catalogue lists.
-        binding.chapterActions.isVisible = showCatalogueActions || canDownloadChapter
+        // Keep optional Ryko read shortcuts separate from Yokai's download control.
+        binding.chapterActions.isVisible = showCatalogueActions
         binding.markReadButton.isVisible = showCatalogueActions
         binding.readChapterButton.isVisible = showCatalogueActions
+        val textEndAnchor = if (showCatalogueActions) R.id.chapter_actions else R.id.download_button
+        (binding.chapterTitle.layoutParams as ConstraintLayout.LayoutParams).apply {
+            endToStart = textEndAnchor
+        }.also { binding.chapterTitle.layoutParams = it }
+        (binding.chapterScanlator.layoutParams as ConstraintLayout.LayoutParams).apply {
+            endToStart = textEndAnchor
+        }.also { binding.chapterScanlator.layoutParams = it }
         binding.markReadButton.setImageResource(
             if (item.read) R.drawable.ic_check_circle_24dp else R.drawable.ic_check_box_outline_blank_24dp,
         )
@@ -64,7 +70,7 @@ class ChapterHolder(
         binding.chapterTitle.text =
             chapter.preferredChapterName(itemView.context, manga, adapter.preferences)
 
-        binding.downloadButton.downloadButton.isVisible = canDownloadChapter
+        binding.downloadButton.downloadButton.isVisible = !manga.isLocal() && !isLocked
         localSource = manga.isLocal()
 
         ChapterUtil.setTextViewForChapter(binding.chapterTitle, item, hideStatus = isLocked)

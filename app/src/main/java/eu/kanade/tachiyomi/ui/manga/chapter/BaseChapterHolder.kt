@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.ui.manga.chapter
 
 import android.view.View
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import androidx.appcompat.widget.PopupMenu
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.database.models.Chapter
 import eu.kanade.tachiyomi.data.download.model.Download
@@ -31,45 +31,17 @@ open class BaseChapterHolder(
             }
         } else {
             downloadButton.post {
-                val context = downloadButton.context
-                val builder = MaterialAlertDialogBuilder(context)
-                    .setTitle(chapter.chapter.name)
-                    .setCancelable(true)
-
-                when (chapterStatus) {
-                    Download.State.QUEUE -> {
-                        builder
-                            .setPositiveButton(context.getString(MR.strings.start_downloading_now)) { _, _ ->
-                                if (extraChapter != null) {
-                                    (adapter.baseDelegate as? BaseChapterAdapter.GroupedDownloadInterface)
-                                        ?.startDownloadNow(flexibleAdapterPosition, extraChapter)
-                                } else {
-                                    adapter.baseDelegate.startDownloadNow(flexibleAdapterPosition)
-                                }
-                            }
-                            .setNegativeButton(context.getString(MR.strings.cancel)) { _, _ ->
-                                if (extraChapter != null) {
-                                    (adapter.baseDelegate as? BaseChapterAdapter.GroupedDownloadInterface)
-                                        ?.downloadChapter(flexibleAdapterPosition, extraChapter)
-                                } else {
-                                    adapter.baseDelegate.downloadChapter(flexibleAdapterPosition)
-                                }
-                            }
-                    }
-                    Download.State.DOWNLOADED -> {
-                        builder
-                            .setPositiveButton(context.getString(MR.strings.remove_download)) { _, _ ->
-                                if (extraChapter != null) {
-                                    (adapter.baseDelegate as? BaseChapterAdapter.GroupedDownloadInterface)
-                                        ?.downloadChapter(flexibleAdapterPosition, extraChapter)
-                                } else {
-                                    adapter.baseDelegate.downloadChapter(flexibleAdapterPosition)
-                                }
-                            }
-                            .setNegativeButton(context.getString(MR.strings.cancel), null)
-                    }
-                    else -> {
-                        builder.setPositiveButton(context.getString(MR.strings.cancel)) { _, _ ->
+                // Restore Yokai's download-state menu anchored to the download control.
+                val popup = PopupMenu(downloadButton.context, downloadButton)
+                popup.menuInflater.inflate(R.menu.chapter_download, popup.menu)
+                popup.menu.findItem(R.id.action_start).isVisible = chapterStatus == Download.State.QUEUE
+                if (chapterStatus != Download.State.DOWNLOADED) {
+                    popup.menu.findItem(R.id.action_delete).title =
+                        downloadButton.context.getString(MR.strings.cancel)
+                }
+                popup.setOnMenuItemClickListener { menuItem ->
+                    when (menuItem.itemId) {
+                        R.id.action_delete -> {
                             if (extraChapter != null) {
                                 (adapter.baseDelegate as? BaseChapterAdapter.GroupedDownloadInterface)
                                     ?.downloadChapter(flexibleAdapterPosition, extraChapter)
@@ -77,9 +49,18 @@ open class BaseChapterHolder(
                                 adapter.baseDelegate.downloadChapter(flexibleAdapterPosition)
                             }
                         }
+                        R.id.action_start -> {
+                            if (extraChapter != null) {
+                                (adapter.baseDelegate as? BaseChapterAdapter.GroupedDownloadInterface)
+                                    ?.startDownloadNow(flexibleAdapterPosition, extraChapter)
+                            } else {
+                                adapter.baseDelegate.startDownloadNow(flexibleAdapterPosition)
+                            }
+                        }
                     }
+                    true
                 }
-                builder.show()
+                popup.show()
             }
         }
     }

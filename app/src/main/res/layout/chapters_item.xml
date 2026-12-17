@@ -103,7 +103,7 @@
             android:gravity="center_vertical"
             android:orientation="horizontal"
             app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintEnd_toStartOf="@id/download_button"
             app:layout_constraintTop_toTopOf="parent">
 
             <ImageButton
@@ -132,12 +132,17 @@
                 app:icon="@drawable/ic_play_arrow_24dp"
                 app:iconPadding="4dp" />
 
-            <include
-                android:id="@+id/download_button"
-                layout="@layout/download_button"
-                android:layout_width="56dp"
-                android:layout_height="match_parent" />
         </LinearLayout>
+
+        <!-- Keep Yokai's download control independent of optional Ryko read shortcuts. -->
+        <include
+            android:id="@+id/download_button"
+            layout="@layout/download_button"
+            android:layout_width="56dp"
+            android:layout_height="0dp"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
     </androidx.constraintlayout.widget.ConstraintLayout>
 
 </FrameLayout>
