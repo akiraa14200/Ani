@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.util.system
 
 import android.content.Context
 import android.content.res.Resources
+import android.os.Build
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.runtime.Composable
@@ -13,6 +14,7 @@ import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.preference.PreferenceKeys
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
 import eu.kanade.tachiyomi.ui.reader.settings.ReaderBackgroundColor
+import ryko.presentation.theme.RykoPalette
 import uy.kohesive.injekt.injectLazy
 import android.graphics.Color as AColor
 
@@ -70,7 +72,13 @@ object ThemeUtil {
 }
 
 fun AppCompatActivity.setThemeByPref(preferences: PreferencesHelper) {
-    setTheme(getPrefTheme(preferences).styleRes)
+    // The unified Ryko theme configuration is the source of truth for both Compose and Views.
+    setTheme(R.style.Theme_Tachiyomi)
+    if (preferences.rykoDynamicColors().get() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        setTheme(R.style.Theme_Tachiyomi_Monet)
+    } else {
+        setTheme(RykoPalette.fromId(preferences.rykoAccent().get()).viewThemeOverlayRes)
+    }
     val wic = WindowInsetsControllerCompat(window, window.decorView)
     wic.isAppearanceLightStatusBars = !isDarkMode(preferences)
     wic.isAppearanceLightNavigationBars = !isDarkMode(preferences)

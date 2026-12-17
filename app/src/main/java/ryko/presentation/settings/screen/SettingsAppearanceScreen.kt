@@ -1,25 +1,39 @@
 package ryko.presentation.settings.screen
 
 import androidx.appcompat.app.AppCompatDelegate
-import androidx.compose.runtime.Composable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import dev.icerock.moko.resources.StringResource
-import dev.icerock.moko.resources.compose.stringResource
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
-import uy.kohesive.injekt.injectLazy
 import ryko.i18n.MR
 import ryko.presentation.component.preference.Preference
 import ryko.presentation.settings.ComposableSettings
+import ryko.presentation.theme.RykoPalette
+import uy.kohesive.injekt.injectLazy
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 
@@ -47,24 +61,64 @@ object SettingsAppearanceScreen : ComposableSettings() {
                             AppCompatDelegate.MODE_NIGHT_YES to "Dark",
                         ),
                     ),
-                    Preference.PreferenceItem.ListPreference(
-                        pref = preferences.rykoAccent(),
-                        title = "Accent colour",
-                        subtitle = "Choose Ryko’s expressive colour palette",
-                        entries = persistentMapOf(
-                            "OLIVE" to "Olive green",
-                            "PINK" to "Pink",
-                            "BLUE" to "Blue",
-                            "GREEN" to "Green",
-                            "PURPLE" to "Purple",
-                            "ORANGE" to "Orange",
-                            "TEAL" to "Teal",
-                            "RED" to "Red",
-                            "INDIGO" to "Indigo",
-                            "AMBER" to "Amber",
-                            "CYAN" to "Cyan",
-                        ),
-                    ),
+                    Preference.PreferenceItem.CustomPreference(
+                        title = "Colour palette",
+                    ) {
+                        val selectedId by preferences.rykoAccent().changes().collectAsState(
+                            initial = preferences.rykoAccent().get(),
+                        )
+                        val selectedPalette = RykoPalette.fromId(selectedId)
+
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = "Choose a coordinated MaterialKolor palette for the whole app.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                RykoPalette.entries.forEach { palette ->
+                                    val selected = palette == selectedPalette
+                                    Column(
+                                        modifier = Modifier
+                                            .width(78.dp)
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .clickable { preferences.rykoAccent().set(palette.name) }
+                                            .padding(6.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(42.dp)
+                                                .clip(CircleShape)
+                                                .background(palette.seedColor)
+                                                .border(
+                                                    width = if (selected) 3.dp else 1.dp,
+                                                    color = if (selected) MaterialTheme.colorScheme.primary
+                                                    else MaterialTheme.colorScheme.outlineVariant,
+                                                    shape = CircleShape,
+                                                ),
+                                        )
+                                        Text(
+                                            text = palette.title,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (selected) MaterialTheme.colorScheme.primary
+                                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    },
                     Preference.PreferenceItem.ListPreference(
                         pref = preferences.rykoContrast(),
                         title = "Contrast",
@@ -78,7 +132,7 @@ object SettingsAppearanceScreen : ComposableSettings() {
                     Preference.PreferenceItem.SwitchPreference(
                         pref = preferences.rykoDynamicColors(),
                         title = "Dynamic Android colours",
-                        subtitle = "Use your device wallpaper palette on Android 12 and newer",
+                        subtitle = "Use your device wallpaper palette on Android 12 and newer; this overrides the selected palette.",
                     ),
                     Preference.PreferenceItem.SwitchPreference(
                         pref = preferences.themeDarkAmoled(),
@@ -96,6 +150,7 @@ object SettingsAppearanceScreen : ComposableSettings() {
                     ) {
                         Card(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                            shape = RoundedCornerShape(24.dp),
                         ) {
                             Column(
                                 modifier = Modifier.padding(16.dp),
@@ -103,22 +158,31 @@ object SettingsAppearanceScreen : ComposableSettings() {
                             ) {
                                 Text("Ryko appearance", style = MaterialTheme.typography.titleMedium)
                                 Text(
-                                    "Preview your selected palette, surfaces and typography.",
+                                    "The selected palette generates coordinated light and dark Material 3 Expressive colours.",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Button(onClick = {}) {
-                                        Text("Primary")
+                                    listOf(
+                                        MaterialTheme.colorScheme.primary,
+                                        MaterialTheme.colorScheme.secondary,
+                                        MaterialTheme.colorScheme.tertiary,
+                                        MaterialTheme.colorScheme.primaryContainer,
+                                    ).forEach { swatch ->
+                                        Box(
+                                            modifier = Modifier
+                                                .size(30.dp)
+                                                .clip(CircleShape)
+                                                .background(swatch),
+                                        )
                                     }
-                                    Text(
-                                        "Expressive theme",
-                                        modifier = Modifier.alignByBaseline(),
-                                        style = MaterialTheme.typography.labelLarge,
-                                    )
+                                    Button(onClick = {}) {
+                                        Text("Preview")
+                                    }
                                 }
                             }
                         }

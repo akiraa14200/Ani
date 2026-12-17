@@ -157,6 +157,7 @@ dependencies {
     // Compose
     implementation(platform(compose.bom))
     implementation(compose.bundles.compose)
+    implementation(libs.materialKolor)
     debugImplementation(compose.ui.tooling)
     implementation(libs.compose.theme.adapter3)
     implementation(compose.webview)
