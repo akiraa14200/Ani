@@ -5,6 +5,7 @@
     android:id="@+id/chapter_layout"
     android:layout_width="fill_parent"
     android:layout_height="wrap_content"
+    android:theme="@style/ThemeOverlay.Material3"
     android:minHeight="72dp"
     android:background="@android:color/transparent">
 
