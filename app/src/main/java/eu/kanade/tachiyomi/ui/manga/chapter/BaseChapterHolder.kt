@@ -6,8 +6,8 @@ import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.database.models.Chapter
 import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.ui.base.holder.BaseFlexibleViewHolder
-import ryko.i18n.MR
-import ryko.util.lang.getString
+import yokai.i18n.MR
+import yokai.util.lang.getString
 
 open class BaseChapterHolder(
     view: View,
@@ -31,16 +31,24 @@ open class BaseChapterHolder(
             }
         } else {
             downloadButton.post {
-                // Restore Yokai's download-state menu anchored to the download control.
+                // Create a PopupMenu, giving it the clicked view for an anchor
                 val popup = PopupMenu(downloadButton.context, downloadButton)
+
+                // Inflate our menu resource into the PopupMenu's Menu
                 popup.menuInflater.inflate(R.menu.chapter_download, popup.menu)
+
                 popup.menu.findItem(R.id.action_start).isVisible = chapterStatus == Download.State.QUEUE
+
+                // Hide download and show delete if the chapter is downloaded
                 if (chapterStatus != Download.State.DOWNLOADED) {
-                    popup.menu.findItem(R.id.action_delete).title =
-                        downloadButton.context.getString(MR.strings.cancel)
+                    popup.menu.findItem(R.id.action_delete).title = downloadButton.context.getString(
+                        MR.strings.cancel,
+                    )
                 }
-                popup.setOnMenuItemClickListener { menuItem ->
-                    when (menuItem.itemId) {
+
+                // Set a listener so we are notified if a menu item is clicked
+                popup.setOnMenuItemClickListener { item ->
+                    when (item.itemId) {
                         R.id.action_delete -> {
                             if (extraChapter != null) {
                                 (adapter.baseDelegate as? BaseChapterAdapter.GroupedDownloadInterface)
@@ -60,6 +68,8 @@ open class BaseChapterHolder(
                     }
                     true
                 }
+
+                // Finally show the PopupMenu
                 popup.show()
             }
         }
