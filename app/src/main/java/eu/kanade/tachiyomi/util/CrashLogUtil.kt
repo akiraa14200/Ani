@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.util
 import android.content.Context
 import android.net.Uri
 import android.os.Build
+import co.touchlab.kermit.Logger
 import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
@@ -19,7 +20,6 @@ import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import ryko.i18n.MR
 import ryko.util.lang.getString
-import java.io.IOException
 
 class CrashLogUtil(private val context: Context) {
 
