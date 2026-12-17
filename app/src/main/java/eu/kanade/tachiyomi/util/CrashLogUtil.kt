@@ -56,7 +56,7 @@ class CrashLogUtil(private val context: Context) {
                 .start()
             val exitCode = process.waitFor()
             if (exitCode != 0) {
-                file.appendText("\\nlogcat exited with code $exitCode\\n")
+                file.appendText("\nlogcat exited with code $exitCode\n")
             }
 
             showNotification(file.getUriCompat(context))
