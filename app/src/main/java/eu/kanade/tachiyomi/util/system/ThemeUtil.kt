@@ -72,13 +72,13 @@ object ThemeUtil {
 }
 
 fun AppCompatActivity.setThemeByPref(preferences: PreferencesHelper) {
-    // The unified Ryko theme configuration is the source of truth for both Compose and Views.
-    setTheme(R.style.Theme_Tachiyomi)
-    if (preferences.rykoDynamicColors().get() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        setTheme(R.style.Theme_Tachiyomi_Monet)
+    // A single inherited theme resource keeps the base widget styles and selected palette together.
+    val themeRes = if (preferences.rykoDynamicColors().get() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        R.style.Theme_Tachiyomi_Monet
     } else {
-        setTheme(RykoPalette.fromId(preferences.rykoAccent().get()).viewThemeOverlayRes)
+        RykoPalette.fromId(preferences.rykoAccent().get()).viewThemeOverlayRes
     }
+    setTheme(themeRes)
     val wic = WindowInsetsControllerCompat(window, window.decorView)
     wic.isAppearanceLightStatusBars = !isDarkMode(preferences)
     wic.isAppearanceLightNavigationBars = !isDarkMode(preferences)
