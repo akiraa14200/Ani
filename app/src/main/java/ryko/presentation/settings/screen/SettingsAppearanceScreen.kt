@@ -1,5 +1,8 @@
 package ryko.presentation.settings.screen
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
 import ryko.i18n.MR
@@ -47,6 +51,7 @@ object SettingsAppearanceScreen : ComposableSettings() {
     @Composable
     override fun getPreferences(): List<Preference> {
         val preferences: PreferencesHelper by injectLazy()
+        val activity = LocalContext.current.findActivity()
 
         return persistentListOf(
             Preference.PreferenceGroup(
@@ -60,6 +65,10 @@ object SettingsAppearanceScreen : ComposableSettings() {
                             AppCompatDelegate.MODE_NIGHT_NO to "Light",
                             AppCompatDelegate.MODE_NIGHT_YES to "Dark",
                         ),
+                        onValueChanged = {
+                            activity?.recreate()
+                            true
+                        },
                     ),
                     Preference.PreferenceItem.CustomPreference(
                         title = "Colour palette",
@@ -90,7 +99,10 @@ object SettingsAppearanceScreen : ComposableSettings() {
                                         modifier = Modifier
                                             .width(78.dp)
                                             .clip(RoundedCornerShape(16.dp))
-                                            .clickable { preferences.rykoAccent().set(palette.name) }
+                                            .clickable {
+                                                preferences.rykoAccent().set(palette.name)
+                                                activity?.recreate()
+                                            }
                                             .padding(6.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -128,17 +140,29 @@ object SettingsAppearanceScreen : ComposableSettings() {
                             "MEDIUM" to "Medium",
                             "HIGH" to "High",
                         ),
+                        onValueChanged = {
+                            activity?.recreate()
+                            true
+                        },
                     ),
                     Preference.PreferenceItem.SwitchPreference(
                         pref = preferences.rykoDynamicColors(),
                         title = "Dynamic Android colours",
                         subtitle = "Use your device wallpaper palette on Android 12 and newer; this overrides the selected palette.",
+                        onValueChanged = {
+                            activity?.recreate()
+                            true
+                        },
                     ),
                     Preference.PreferenceItem.SwitchPreference(
                         pref = preferences.themeDarkAmoled(),
                         title = "AMOLED black",
                         subtitle = "Use black surfaces in dark mode",
                         enabled = preferences.nightMode().get() != AppCompatDelegate.MODE_NIGHT_NO,
+                        onValueChanged = {
+                            activity?.recreate()
+                            true
+                        },
                     ),
                 ),
             ),
@@ -180,9 +204,11 @@ object SettingsAppearanceScreen : ComposableSettings() {
                                                 .background(swatch),
                                         )
                                     }
-                                    Button(onClick = {}) {
-                                        Text("Preview")
-                                    }
+                                    Text(
+                                        "Material 3 Expressive",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
                                 }
                             }
                         }
@@ -216,4 +242,14 @@ object SettingsAppearanceScreen : ComposableSettings() {
             ),
         )
     }
+}
+
+
+private fun Context.findActivity(): Activity? {
+    var current: Context = this
+    while (current is ContextWrapper) {
+        if (current is Activity) return current
+        current = current.baseContext
+    }
+    return current as? Activity
 }
