@@ -107,6 +107,15 @@ class ChapterHolder(
         }
 
         notifyStatus(status, item.isLocked, item.progress)
+
+        // Selected rows use the matching on-container foreground, not the normal
+        // surface text colour. This keeps chapter titles and metadata readable.
+        if (adapter.isSelected(flexibleAdapterPosition)) {
+            val selectedForeground = itemView.context.getResourceColor(R.attr.colorOnPrimaryContainer)
+            binding.chapterTitle.setTextColor(selectedForeground)
+            binding.chapterScanlator.setTextColor(selectedForeground)
+        }
+
         resetFrontView()
         if (flexibleAdapterPosition == 1) {
             if (!adapter.hasShownSwipeTut.get()) showSlideAnimation()
