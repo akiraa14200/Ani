@@ -604,10 +604,12 @@ class MangaHeaderHolder(
                 adapter.delegate.coverColor()
                     ?: trueBackdrop.context.getResourceColor(R.attr.background),
             )
+            // Keep icons cover-tinted, but use the surface foreground for labels.
+            // This prevents dark cover accents from making text disappear.
             TextViewCompat.setCompoundDrawableTintList(moreButton, ColorStateList.valueOf(accentColor))
-            moreButton.setTextColor(accentColor)
+            moreButton.setTextColor(root.context.getResourceColor(R.attr.colorOnSurface))
             TextViewCompat.setCompoundDrawableTintList(lessButton, ColorStateList.valueOf(accentColor))
-            lessButton.setTextColor(accentColor)
+            lessButton.setTextColor(root.context.getResourceColor(R.attr.colorOnSurface))
             shareButton.imageTintList = ColorStateList.valueOf(accentColor)
             webviewButton.imageTintList = ColorStateList.valueOf(accentColor)
             filterButton.imageTintList = ColorStateList.valueOf(accentColor)
