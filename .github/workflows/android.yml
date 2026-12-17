@@ -9,7 +9,7 @@ env:
 
 on:
   push:
-    branches: [main, material3-expressive, v1, scroll-rebuild]
+    branches: [main, material3-expressive, v1, scroll-rebuild, ryko-unified-theme-materialkolor]
   workflow_dispatch:
 
 permissions:
