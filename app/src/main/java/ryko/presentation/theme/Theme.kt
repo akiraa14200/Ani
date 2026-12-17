@@ -9,21 +9,108 @@ import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.materialkolor.Contrast
-import com.materialkolor.DynamicMaterialExpressiveTheme
-import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamiccolor.ColorSpec
+import com.materialkolor.hct.Hct
+import com.materialkolor.scheme.DynamicScheme
+import com.materialkolor.scheme.SchemeExpressive
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
 import eu.kanade.tachiyomi.util.system.ThemeUtil
 import uy.kohesive.injekt.injectLazy
+
+private fun DynamicScheme.toMaterialColorScheme(): ColorScheme {
+    fun color(argb: Int) = Color(argb)
+
+    return if (isDark) {
+        darkColorScheme(
+            primary = color(primary),
+            onPrimary = color(onPrimary),
+            primaryContainer = color(primaryContainer),
+            onPrimaryContainer = color(onPrimaryContainer),
+            inversePrimary = color(inversePrimary),
+            secondary = color(secondary),
+            onSecondary = color(onSecondary),
+            secondaryContainer = color(secondaryContainer),
+            onSecondaryContainer = color(onSecondaryContainer),
+            tertiary = color(tertiary),
+            onTertiary = color(onTertiary),
+            tertiaryContainer = color(tertiaryContainer),
+            onTertiaryContainer = color(onTertiaryContainer),
+            background = color(background),
+            onBackground = color(onBackground),
+            surface = color(surface),
+            onSurface = color(onSurface),
+            surfaceVariant = color(surfaceVariant),
+            onSurfaceVariant = color(onSurfaceVariant),
+            inverseSurface = color(inverseSurface),
+            inverseOnSurface = color(inverseOnSurface),
+            error = color(error),
+            onError = color(onError),
+            errorContainer = color(errorContainer),
+            onErrorContainer = color(onErrorContainer),
+            outline = color(outline),
+            outlineVariant = color(outlineVariant),
+            scrim = color(scrim),
+            surfaceTint = color(surfaceTint),
+            surfaceBright = color(surfaceBright),
+            surfaceDim = color(surfaceDim),
+            surfaceContainer = color(surfaceContainer),
+            surfaceContainerHigh = color(surfaceContainerHigh),
+            surfaceContainerHighest = color(surfaceContainerHighest),
+            surfaceContainerLow = color(surfaceContainerLow),
+            surfaceContainerLowest = color(surfaceContainerLowest),
+        )
+    } else {
+        lightColorScheme(
+            primary = color(primary),
+            onPrimary = color(onPrimary),
+            primaryContainer = color(primaryContainer),
+            onPrimaryContainer = color(onPrimaryContainer),
+            inversePrimary = color(inversePrimary),
+            secondary = color(secondary),
+            onSecondary = color(onSecondary),
+            secondaryContainer = color(secondaryContainer),
+            onSecondaryContainer = color(onSecondaryContainer),
+            tertiary = color(tertiary),
+            onTertiary = color(onTertiary),
+            tertiaryContainer = color(tertiaryContainer),
+            onTertiaryContainer = color(onTertiaryContainer),
+            background = color(background),
+            onBackground = color(onBackground),
+            surface = color(surface),
+            onSurface = color(onSurface),
+            surfaceVariant = color(surfaceVariant),
+            onSurfaceVariant = color(onSurfaceVariant),
+            inverseSurface = color(inverseSurface),
+            inverseOnSurface = color(inverseOnSurface),
+            error = color(error),
+            onError = color(onError),
+            errorContainer = color(errorContainer),
+            onErrorContainer = color(onErrorContainer),
+            outline = color(outline),
+            outlineVariant = color(outlineVariant),
+            scrim = color(scrim),
+            surfaceTint = color(surfaceTint),
+            surfaceBright = color(surfaceBright),
+            surfaceDim = color(surfaceDim),
+            surfaceContainer = color(surfaceContainer),
+            surfaceContainerHigh = color(surfaceContainerHigh),
+            surfaceContainerHighest = color(surfaceContainerHighest),
+            surfaceContainerLow = color(surfaceContainerLow),
+            surfaceContainerLowest = color(surfaceContainerLowest),
+        )
+    }
+}
 
 private fun ColorScheme.withContrast(level: String, dark: Boolean): ColorScheme = when (level) {
     "MEDIUM" -> copy(
@@ -70,9 +157,9 @@ fun RykoTheme(content: @Composable () -> Unit) {
     val isAmoled = isDark && ThemeUtil.isPitchBlack(context)
     val palette = RykoPalette.fromId(accentName)
     val contrast = when (contrastLevel) {
-        "MEDIUM" -> Contrast.Medium.value
-        "HIGH" -> Contrast.High.value
-        else -> Contrast.Default.value
+        "MEDIUM" -> 0.5
+        "HIGH" -> 1.0
+        else -> 0.0
     }
 
     val expressiveShapes = Shapes(
@@ -83,41 +170,32 @@ fun RykoTheme(content: @Composable () -> Unit) {
         extraLarge = RoundedCornerShape(36.dp),
     )
 
-    if (dynamicEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    val colorScheme = if (dynamicEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         val systemScheme = if (isDark) {
             dynamicDarkColorScheme(context)
         } else {
             dynamicLightColorScheme(context)
         }
-        val colorScheme = systemScheme
+        systemScheme
             .withContrast(contrastLevel, isDark)
             .let { if (isAmoled) it.amoled() else it }
-
-        MaterialExpressiveTheme(
-            colorScheme = colorScheme,
-            typography = Typography(),
-            shapes = expressiveShapes,
-            motionScheme = MotionScheme.expressive(),
-            content = content,
-        )
     } else {
-        DynamicMaterialExpressiveTheme(
-            seedColor = palette.seedColor,
-            primary = palette.seedColor,
-            secondary = palette.secondarySeed,
-            tertiary = palette.tertiarySeed,
-            neutral = Color(0xFF777A70),
-            neutralVariant = Color(0xFF7C7F73),
+        val generatedScheme = SchemeExpressive(
+            sourceColorHct = Hct.fromInt(palette.seedColor.toArgb()),
             isDark = isDark,
-            isAmoled = isAmoled,
-            style = PaletteStyle.Expressive,
             contrastLevel = contrast,
             specVersion = ColorSpec.SpecVersion.SPEC_2025,
-            shapes = expressiveShapes,
-            typography = Typography(),
-            motionScheme = MotionScheme.expressive(),
-            animate = true,
-            content = content,
-        )
+        ).toMaterialColorScheme()
+        generatedScheme
+            .let { if (isAmoled) it.amoled() else it }
+            .withContrast(contrastLevel, isDark)
     }
+
+    MaterialExpressiveTheme(
+        colorScheme = colorScheme,
+        typography = Typography(),
+        shapes = expressiveShapes,
+        motionScheme = MotionScheme.expressive(),
+        content = content,
+    )
 }
