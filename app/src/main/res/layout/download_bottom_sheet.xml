@@ -114,6 +114,7 @@
 
         <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
             android:id="@+id/download_fab"
+            android:theme="@style/ThemeOverlay.Material3"
             style="@style/Theme.Widget.FAB"
             android:text="@string/resume"
             app:icon="@drawable/ic_play_arrow_24dp"/>
