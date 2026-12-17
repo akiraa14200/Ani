@@ -68,6 +68,8 @@
     </style>
 
     <style name="Theme.Widget.FAB" parent="@style/Widget.Material3.ExtendedFloatingActionButton.Icon.Secondary">
+        <!-- MaterialButton enforces an explicit TextAppearance when inflated under the legacy host theme. -->
+        <item name="android:textAppearance">@style/TextAppearance.MaterialComponents.Button</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_gravity">bottom|end</item>
