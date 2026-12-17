@@ -27,7 +27,7 @@ class ChapterGroupDecoration(
         style = Paint.Style.FILL
     }
     private val dividerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getResourceColor(R.color.divider)
+        color = context.getResourceColor(R.attr.colorOutlineVariant)
         strokeWidth = 1.dpToPx.toFloat()
     }
 
@@ -66,6 +66,20 @@ class ChapterGroupDecoration(
             path.reset()
             path.addRoundRect(rect, radii, Path.Direction.CW)
             canvas.drawPath(path, surfacePaint)
+
+            // Keep the shared chapter surface readable while using the active theme outline.
+            val hasNextChapter = position < adapter.itemCount - 1 &&
+                adapter.getItem(position + 1) is ChapterItem
+            if (hasNextChapter) {
+                val dividerY = child.bottom.toFloat()
+                canvas.drawLine(
+                    rect.left + 20.dpToPx,
+                    dividerY,
+                    rect.right - 20.dpToPx,
+                    dividerY,
+                    dividerPaint,
+                )
+            }
         }
     }
 
