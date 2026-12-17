@@ -473,6 +473,10 @@ class MangaDetailsController :
     private fun setItemColors() {
         getHeader()?.updateColors()
 
+        // ChapterGroupDecoration reads the latest cover-derived accent while drawing.
+        // Explicitly invalidate it when Palette finishes so the chapter cards repaint.
+        binding.recycler.invalidateItemDecorations()
+
         if ((adapter?.itemCount ?: 0) > 1) {
             if (isTablet) {
                 val chapterHolder = binding.recycler.findViewHolderForAdapterPosition(0) as? MangaHeaderHolder
