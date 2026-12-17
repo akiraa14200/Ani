@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.ui.manga
 
 import android.content.Context
 import android.graphics.Canvas
+import androidx.core.graphics.ColorUtils
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
@@ -22,12 +23,14 @@ class ChapterGroupDecoration(
     private val outerRadius = 18.dpToPx.toFloat()
     private val innerRadius = 6.dpToPx.toFloat()
 
+    private val baseSurfaceColor = context.getResourceColor(R.attr.colorSurfaceContainerLow)
+    private val baseOutlineColor = context.getResourceColor(R.attr.colorOutlineVariant)
     private val surfacePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getResourceColor(R.attr.colorSurfaceContainerLow)
+        color = baseSurfaceColor
         style = Paint.Style.FILL
     }
     private val dividerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getResourceColor(R.attr.colorOutlineVariant)
+        color = baseOutlineColor
         strokeWidth = 1.dpToPx.toFloat()
     }
 
@@ -36,6 +39,10 @@ class ChapterGroupDecoration(
     private val radii = FloatArray(8)
 
     override fun onDraw(canvas: Canvas, parent: RecyclerView, state: RecyclerView.State) {
+        // Reuse the native cover palette on the chapter group without sacrificing text contrast.
+        val coverAccent = adapter.controller.accentColor()
+        surfacePaint.color = coverAccent?.let { ColorUtils.blendARGB(baseSurfaceColor, it, 0.10f) } ?: baseSurfaceColor
+        dividerPaint.color = coverAccent?.let { ColorUtils.blendARGB(baseOutlineColor, it, 0.16f) } ?: baseOutlineColor
         for (index in 0 until parent.childCount) {
             val child = parent.getChildAt(index)
             val position = parent.getChildAdapterPosition(child)
