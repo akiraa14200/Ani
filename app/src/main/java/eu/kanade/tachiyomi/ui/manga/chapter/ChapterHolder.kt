@@ -21,10 +21,8 @@ import eu.kanade.tachiyomi.util.chapter.ChapterUtil.Companion.preferredChapterNa
 import eu.kanade.tachiyomi.util.isLocal
 import eu.kanade.tachiyomi.util.system.dpToPx
 import eu.kanade.tachiyomi.util.system.getResourceColor
-import eu.kanade.tachiyomi.util.system.isInNightMode
 import ryko.i18n.MR
 import ryko.util.lang.getString
-import android.R as AR
 
 class ChapterHolder(
     view: View,
@@ -189,34 +187,14 @@ class ChapterHolder(
         }
     }
 
-    private fun rykoAccentColor(): Int {
-        val context = itemView.context
-        val isDark = context.isInNightMode()
-        val palette = when (adapter.preferences.rykoAccent().get()) {
-            "PINK" -> if (isDark) 0xFFFFB1C8.toInt() else 0xFFB00050.toInt()
-            "BLUE" -> if (isDark) 0xFFADC6FF.toInt() else 0xFF005AC1.toInt()
-            "GREEN" -> if (isDark) 0xFF80D99A.toInt() else 0xFF006D3A.toInt()
-            "PURPLE" -> if (isDark) 0xFFD0BCFF.toInt() else 0xFF6750A4.toInt()
-            "ORANGE" -> if (isDark) 0xFFFFB95F.toInt() else 0xFF8B5000.toInt()
-            "TEAL" -> if (isDark) 0xFF80D5C9.toInt() else 0xFF006A60.toInt()
-            "RED" -> if (isDark) 0xFFFFB4AB.toInt() else 0xFFBA1A1A.toInt()
-            "INDIGO" -> if (isDark) 0xFFC4C0FF.toInt() else 0xFF4F46A5.toInt()
-            "AMBER" -> if (isDark) 0xFFE9C349.toInt() else 0xFF765B00.toInt()
-            "CYAN" -> if (isDark) 0xFF4FD8EB.toInt() else 0xFF006874.toInt()
-            else -> if (isDark) 0xFFB1D18A.toInt() else 0xFF4C662B.toInt()
-        }
-        return if (adapter.preferences.rykoDynamicColors().get()) {
-            context.getResourceColor(R.attr.colorPrimary)
-        } else {
-            palette
-        }
-    }
+    /** Use the active theme token so chapter actions follow Ryko palettes and dynamic colours. */
+    private fun rykoAccentColor(): Int = itemView.context.getResourceColor(R.attr.colorPrimary)
 
     fun notifyStatus(status: Download.State, locked: Boolean, progress: Int, animated: Boolean = false) = with(binding.downloadButton.downloadButton) {
         rykoAccentColor()?.let {
-            binding.startView.backgroundTintList = ColorStateList.valueOf(it)
+            binding.startView.backgroundTintList = ColorStateList.valueOf(context.getResourceColor(R.attr.colorPrimaryContainer))
             binding.bookmark.imageTintList = ColorStateList.valueOf(
-                context.getResourceColor(AR.attr.textColorPrimaryInverse),
+                context.getResourceColor(R.attr.colorOnPrimaryContainer),
             )
             TextViewCompat.setCompoundDrawableTintList(
                 binding.chapterTitle,
