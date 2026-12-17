@@ -68,9 +68,14 @@ class GlobalExceptionHandler private constructor(
             Thread.setDefaultUncaughtExceptionHandler(handler)
         }
 
+        fun getCrashReportFromIntent(intent: Intent): String? {
+            return intent.getStringExtra(INTENT_EXTRA)
+        }
+
         fun getThrowableFromIntent(intent: Intent): Throwable? {
             return try {
-                Json.decodeFromString(ThrowableSerializer, intent.getStringExtra(INTENT_EXTRA)!!)
+                val report = getCrashReportFromIntent(intent) ?: return null
+                Throwable(message = report)
             } catch (e: Exception) {
                 Logger.e(e) { "Wasn't able to retrieve throwable from intent" }
                 null
