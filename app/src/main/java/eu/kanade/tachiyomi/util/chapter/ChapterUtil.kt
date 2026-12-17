@@ -105,7 +105,7 @@ class ChapterUtil {
             }
         }
 
-        private fun readColor(context: Context): Int = context.contextCompatColor(R.color.read_chapter)
+        private fun readColor(context: Context): Int = context.getResourceColor(R.attr.colorOnSurfaceVariant)
 
         private fun unreadColor(context: Context, secondary: Boolean = false): Int {
             val color = context.getResourceColor(R.attr.colorOnSurface)
